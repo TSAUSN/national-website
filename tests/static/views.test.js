@@ -19,7 +19,6 @@ const {
 // fail the suite. Fix the view, then remove its entry.
 const KNOWN_ISSUES = {
   'modules/all-stories-archive': { scripts: 'line 9 is `let  = null;` (variable name missing)' },
-  'modules/contact-us': { scripts: 'line 79 prints getImage() into JS without quotes' },
   'modules/location-finder': { includes: 'line 77 includes modules/utility-scripts, which does not exist' },
   news_archive: { includes: 'line 1 includes modules/news-archive-search; the view is components/news-archive-search' },
   'find-story.json': { braces: 'line 65 is missing a } after .state' },
