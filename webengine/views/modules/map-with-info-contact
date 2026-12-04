@@ -1,4 +1,4 @@
-(** Resolve from the page's own location relationship, never cookies. **)
+(** Resolve from the location field on this page, never cookies. **)
 {{$location = {this.location} }}
 
 <div
