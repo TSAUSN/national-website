@@ -277,6 +277,7 @@
     });
   });
 
+  {{ if {instance.env} == 'dev'}}
   function updateViewContentLink() {
     let data = {{ !this.toJSON() }};
     let contentZuid = data.meta.zuid;
@@ -287,6 +288,7 @@
   
   }
   updateViewContentLink();
+  {{/if}}
 </script>
 
 <div>
