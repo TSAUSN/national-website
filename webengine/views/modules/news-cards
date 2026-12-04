@@ -8,7 +8,7 @@
       <h4 id="news-header">News</h4>
       <a
         id="news-card-view-newsroom"
-        href="{{@location_home_url}}stories"
+        href="/stories/"
         class="d-flex align-items-center text-dark-50 text-decoration-none"
       >
         View Newsroom
@@ -151,9 +151,16 @@ function bindCustomPaginationClicks() {
       const locationZuid = getCookieByName('location_zuid');
       const response = await fetch(`https://{{instance.domain}}/stories.json?model=${locationModel}&location=${locationZuid}&limit=0&show=15&most-recent=1`);
       const stories = await response.json();
-      return {stories: stories.data, modelJumpedName: stories.modelJumpedName};
+      return {
+        stories: stories.data,
+        modelJumpedName: stories.modelJumpedName,
+        initialReturn: stories.initialReturn,
+        modelJumped: stories.modelJumped,
+        modelJumpedNewsroomUrl: stories.modelJumpedNewsroomUrl
+      };
     } catch (error) {
       console.error('Error in getStories:', error);
+      return {stories: [], modelJumpedName: '', initialReturn: 1, modelJumped: '', modelJumpedNewsroomUrl: ''};
     }
   }
 
@@ -175,7 +182,9 @@ function bindCustomPaginationClicks() {
 
   async function buildCardSlider() {
     try {
-      const {stories, modelJumpedName} = await getStories();
+      const result = await getStories();
+      const {stories, modelJumpedName} = result;
+      updateViewNewsroomButton(result);
       const newsContainer = document.querySelector('#news-cards');
       if (stories && stories.length > 0) {
         newsContainer.classList.remove('d-none');
@@ -283,16 +292,32 @@ function updateSwiperBulletsAttribute() {
   observer.observe(document.body, { childList: true, subtree: true });
 }
 
-function updateViewNewsroomButton() {
-  const locationHomeURL = getCookieByName('location_home_url');
+function updateViewNewsroomButton(result) {
   const viewNewsroomBtn = document.querySelector('#news-card-view-newsroom');
+  if (!viewNewsroomBtn) return;
 
-  viewNewsroomBtn.setAttribute('href', `${locationHomeURL}stories`);
+  const defaultHref = '/stories/';
+  const withStories = (url) => `${url.endsWith('/') ? url : url + '/'}stories`;
+  let href = defaultHref;
+
+  if (result && result.initialReturn == 0) {
+    // Stories were pulled from a parent location; link to that parent's newsroom
+    const newsroomUrl = result.modelJumpedNewsroomUrl || '';
+    if (result.modelJumped !== 'national' && newsroomUrl.startsWith('/')) {
+      href = withStories(newsroomUrl);
+    }
+  } else {
+    const locationHomeURL = getCookieByName('location_home_url') || '';
+    if (locationHomeURL !== '/' && locationHomeURL.startsWith('/')) {
+      href = withStories(locationHomeURL);
+    }
+  }
+
+  viewNewsroomBtn.setAttribute('href', href);
 }
 document.addEventListener('DOMContentLoaded', function() {
   buildCardSlider();
   updateSwiperBulletsAttribute();
-  updateViewNewsroomButton();
 });
   
 </script>
