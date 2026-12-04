@@ -12,7 +12,6 @@ const PARSLEY_ERRORS = [/\{\{[\s\S]*?\}\}/, /parsley (error|exception)/i];
 // message, for parse errors). They're annotated on the test but don't fail it.
 // Fix the view, then remove its entry.
 const KNOWN_JS_ERRORS = [
-  { fn: 'updateViewContentLink', view: 'loader', issue: '#view-content-button is missing' },
   { fn: 'adjustPaginationBullets', view: 'modules/news', issue: 'toggleButtonState is not defined in this module' },
   { fn: 'init', view: 'components/header', issue: '.header-content-loader is missing' },
   {
