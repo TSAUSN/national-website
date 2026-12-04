@@ -1,10 +1,12 @@
-{{$location = {location.filter({@location_zuid}).zuid} }}
+(** Resolve from the page's own location relationship, never cookies. **)
+{{$location = {this.location} }}
 
 <div
   id="map-with-info"
   class="map module mb-16 px-2"
   data-component-type="map-with-info"
 >
+  {{if {$location} }}
   <div class="px-lg-5 px-sm-0 d-flex mb-8 align-items-center justify-content-between">
     <h4>{{ locations.filter({$location}).map_excerpt_title }}</h4>
     <a
@@ -14,6 +16,7 @@
       <span class="material-symbols-outlined ms-2 fs-7 text-dark-50"> arrow_outward </span>
     </a>
   </div>
+  {{/if}}
 
   <div class="d-flex flex-sm-column flex-lg-row rounded-5 p-sm-4 p-lg-7 bg-light row">
     <div
@@ -112,7 +115,7 @@
 </div>
 <script>
   function getLocationAddress() {
-    const address = '{{ cities.filter({locations.filter({$location}).city}).name }}, {{ states.filter({locations.filter({$location}).state}).name }}, {{locations.filter({$location}).address}}'
+    const address = '{{if {$location} }}{{ cities.filter({locations.filter({$location}).city}).name }}, {{ states.filter({locations.filter({$location}).state}).name }}, {{locations.filter({$location}).address}}{{/if}}'
     if(address) {
       return address;
     } else {

@@ -1,5 +1,36 @@
-{{$territory = {territories.filter({@location_zuid}).zuid} }}
-{{$division = {divisions.filter({@location_zuid}).zuid} }}
+(** Resolve from the page's own relationships, never cookies. Never call .filter() with an empty ZUID: it matches the first record (USA Eastern). **)
+{{$mcDivision = {this.division} }}
+{{$mcTerritory = {this.territory} }}
+{{if !{$mcDivision} && !{$mcTerritory} && {this.parent_zuid} && {this.parent_zuid} != 0 }}
+  {{if {divisions.filter({this.parent_zuid}).zuid} }}
+    {{$mcDivision = {this.parent_zuid} }}
+  {{else-if {territories.filter({this.parent_zuid}).zuid} }}
+    {{$mcTerritory = {this.parent_zuid} }}
+  {{else-if {locations.filter({this.parent_zuid}).zuid} }}
+    {{$mcDivision = {locations.filter({this.parent_zuid}).division} }}
+    {{$mcTerritory = {locations.filter({this.parent_zuid}).territory} }}
+  {{/if}}
+{{/if}}
+{{if {$mcDivision} && !{$mcTerritory} }}
+  {{$mcTerritory = {divisions.filter({$mcDivision}).territory} }}
+{{/if}}
+(** Most specific excerpt first: division -> territory -> national homepage. Each level falls through when its field is empty. **)
+{{$mcSubtextSource = none}}
+{{if {$mcDivision} && {divisions.filter({$mcDivision}).map_excerpt_subtext} }}
+  {{$mcSubtextSource = division}}
+{{else-if {$mcTerritory} && {territories.filter({$mcTerritory}).map_excerpt_subtext} }}
+  {{$mcSubtextSource = territory}}
+{{else-if {homepage.first().map_excerpt_subtext} }}
+  {{$mcSubtextSource = homepage}}
+{{/if}}
+{{$mcDescriptionSource = none}}
+{{if {$mcDivision} && {divisions.filter({$mcDivision}).map_excerpt_description} }}
+  {{$mcDescriptionSource = division}}
+{{else-if {$mcTerritory} && {territories.filter({$mcTerritory}).map_excerpt_description} }}
+  {{$mcDescriptionSource = territory}}
+{{else-if {homepage.first().map_excerpt_description} }}
+  {{$mcDescriptionSource = homepage}}
+{{/if}}
 
 <div
   data-component-type="map"
@@ -27,25 +58,25 @@
       <div class="map-init-content d-flex flex-column p-0 order-sm-2 order-lg-1 h-100">
         <div class="">
           <h4 class="mb-6">
-            {{ if {$territory} }}
-                {{territories.filter({$territory}).map_excerpt_subtext}}
-            {{else if {$division} }}
-                {{divisions.filter({$division}).map_excerpt_subtext}}
-            {{else}}
+            {{if {$mcSubtextSource} == "division" }}
+                {{divisions.filter({$mcDivision}).map_excerpt_subtext}}
+            {{else-if {$mcSubtextSource} == "territory" }}
+                {{territories.filter({$mcTerritory}).map_excerpt_subtext}}
+            {{else-if {$mcSubtextSource} == "homepage" }}
                 {{homepage.first().map_excerpt_subtext}}
             {{/if}}
-            
         </h4>
+          {{if {$mcDescriptionSource} != "none" }}
           <div class="w-sm-100 pe-lg-16 pe-sm-0 text-dark-50 fs-7 map-description f-ajenson">
-            {{ if {$territory} }}
-                {{territories.filter({$territory}).map_excerpt_description}}
-            {{else if {$division} }}
-                {{divisions.filter({$division}).map_excerpt_description}}
-            {{else}}
+            {{if {$mcDescriptionSource} == "division" }}
+                {{divisions.filter({$mcDivision}).map_excerpt_description}}
+            {{else-if {$mcDescriptionSource} == "territory" }}
+                {{territories.filter({$mcTerritory}).map_excerpt_description}}
+            {{else-if {$mcDescriptionSource} == "homepage" }}
                 {{homepage.first().map_excerpt_description}}
-
             {{/if}}
           </div>
+          {{/if}}
         </div>
 
         <div class="mt-lg-auto mt-sm-11">
@@ -111,20 +142,15 @@
     }
   }
   function getLocationAddress() {
+    // Division -> territory address only. No homepage fallback: the national page keeps map.js's continental-US default.
     const address = `
-            {{ if {$territory} }}
-                {{territories.filter({$territory}).address}}
-            {{else if {$division} }}
-                {{divisions.filter({$division}).address}}
-            {{else}}
-                {{homepage.first().address}}
+            {{if {$mcDivision} && {divisions.filter({$mcDivision}).address} }}
+                {{divisions.filter({$mcDivision}).address}}
+            {{else-if {$mcTerritory} && {territories.filter({$mcTerritory}).address} }}
+                {{territories.filter({$mcTerritory}).address}}
             {{/if}}
-    `;
-    if (address) {
-      return address;
-    } else {
-      return false;
-    }
+    `.trim();
+    return address || false;
   }
   getPageZuid();
 </script>
