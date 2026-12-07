@@ -200,16 +200,6 @@ searchInputClearBtn.addEventListener('click', () => {
   searchInputClearBtn.classList.add('hide');
 });
 
-const nextBtn = document.getElementById('header-next-btn');
-const prevBtn = document.getElementById('header-prev-btn');
-
-nextBtn.addEventListener('click', () => {
-  swiper.slideNext(400);
-});
-prevBtn.addEventListener('click', () => {
-  swiper.slidePrev(400);
-});
-
 const currentLanguageText = document.querySelector('.current-language-text');
 
 function showItems(item) {
