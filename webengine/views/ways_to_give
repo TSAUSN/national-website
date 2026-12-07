@@ -75,19 +75,103 @@
     </div>
 
     <div id="container">
-      {{each ways_to_give_cards as card where (division = "" OR division IS NULL) order by sort_order asc }}
-      <div class="filter-item {{card.category}}">
-        <span class="material-symbols-outlined jaIcon">{{card.icon_name}}</span>
-        <h6>{{card.title}}</h6>
-        {{card.description}}
-        {{if {card.link_source} == "classy" }}
-        <a class="btn btn-primary jabtnmg" href="{{if {$wtgHasOnce} == 1 }}{{$wtgOnce}}{{else}}{{$wtgHomeOnce}}{{/if}}">{{if {card.button_text} }}{{card.button_text}}{{else}}Give Once{{/if}}</a>
+      <div class="filter-item money">
+        <span class="material-symbols-outlined jaIcon">payments</span>
+        <h6>Donate Money</h6>
+        <p>Your financial donations helps us serve the most vulnerable members of your community. Make a donation today to support our mission. <a href="/ways-to-give/give-by-mail-or-phone">Give by phone or check</a>.</p>
+        <a class="btn btn-primary jabtnmg" href="{{if {$wtgHasOnce} == 1 }}{{$wtgOnce}}{{else}}{{$wtgHomeOnce}}{{/if}}">Give Once</a>
         <a class="btn btn-primary jabtnmg" href="{{if {$wtgHasMonthly} == 1 }}{{$wtgMonthly}}{{else}}{{$wtgHomeMonthly}}{{/if}}">Give Monthly</a>
-        {{else-if {card.button_link} }}{{if {card.button_text} }}
-        <a class="btn btn-primary jabtnmg" href="{{card.button_link}}">{{card.button_text}}</a>
-        {{/if}}{{/if}}
       </div>
-      {{/each}}
+      <div class="filter-item time">
+        <span class="material-symbols-outlined jaIcon">support</span>
+        <h6>Volunteer</h6>
+        <p>Partner with us to create change and provide hope throughout your community.</p>
+        <a class="btn btn-primary jabtnmg" href="/volunteer">Volunteer</a>
+      </div>
+      <div class="filter-item time">
+        <span class="material-symbols-outlined jaIcon">park</span>
+        <h6>Angel Tree</h6>
+        <p>Help give joy to families this holiday season.</p>
+        <a class="btn btn-primary jabtnmg" href="/angel-tree/">Angel Tree</a>
+      </div>
+      <div class="filter-item goods">
+        <span class="material-symbols-outlined jaIcon">orders</span>
+        <h6>Donate Goods</h6>
+        <p>Your clothing, furniture, electronics, and other donations to our thrift stores help fund rehabilitation programs that heal addictions, change lives, and restore families.</p>
+        <a class="btn btn-primary jabtnmg" href="https://satruck.org/">Donate Goods</a>
+      </div>
+      <div class="filter-item time">
+        <span class="material-symbols-outlined jaIcon">groups</span>
+        <h6>Become a Fundraiser</h6>
+        <p>Create your own fundraising initiative to support a cause that's important to you and provide hope to those in need in your community.</p>
+        <a class="btn btn-primary jabtnmg" href="https://give.salvationarmyusa.org/campaign/fundraise-for-good/c175635">Fundraise Today</a>
+      </div>
+      <div class="filter-item money">
+        <span class="material-symbols-outlined jaIcon">deceased</span>
+        <h6>Memorial Giving</h6>
+        <p>Honor a loved one&rsquo;s legacy with a gift made in their memory. Memorial giving is a meaningful way to celebrate a life that made a difference, while supporting the mission and impact you care about. Complete your gift with a personalized eCard.</p>
+        <a class="btn btn-primary jabtnmg" href="https://give.salvationarmyusa.org/campaign/763216/donate?c_src=NT26TZOAEC&amp;c_src2=usn_waysToGive_inMemory">Donate in Memory</a>
+      </div>
+      <div class="filter-item assets">
+        <span class="material-symbols-outlined jaIcon">account_balance</span>
+        <h6>Bonds, Funds, Stocks, and IRA Rollover</h6>
+        <p>Make a gift of your securities to help those who need it most.</p>
+        <a class="btn btn-primary jabtnmg" href="/ways-to-give/bonds-funds-and-stocks">Give Today</a>
+      </div>
+      <div class="filter-item assets">
+        <span class="material-symbols-outlined jaIcon">history_edu</span>
+        <h6>Planned Giving, Wills, and Gift Annuities</h6>
+        <p>Secure your legacy while helping vulnerable communities through wills, annuities, and charitable donations.&nbsp;</p>
+        <a class="btn btn-primary jabtnmg" href="/ways-to-give/planned-giving-wills-gift-annuities-and-trusts">Leave a Legacy</a>
+      </div>
+      <div class="filter-item goods">
+        <span class="material-symbols-outlined jaIcon">directions_car</span>
+        <h6>Vehicle Donation</h6>
+        <p>Help put someone on the road to recovery with the gift of your vehicle donation.</p>
+        <a class="btn btn-primary jabtnmg" href="https://satruck.org/vehicle/create">Donate Your Vehicle</a>
+      </div>
+      <div class="filter-item time">
+        <span class="material-symbols-outlined jaIcon">diversity_3</span>
+        <h6>Serve on an Advisory Board</h6>
+        <p>Donate your time and experience to help us pave the way to a brighter future.</p>
+        <a class="btn btn-primary jabtnmg" href="https://www.mysaboard.org/">Find a Local Board</a>
+      </div>
+      <div class="filter-item time">
+        <span class="material-symbols-outlined jaIcon">corporate_fare</span>
+        <h6>Corporate Partnerships</h6>
+        <p>Join in meaningful partnerships to help us do the most good.</p>
+        <a class="btn btn-primary jabtnmg" href="/corporate-partnerships">Create a Partnership</a>
+      </div>
+      <div class="filter-item money">
+        <span class="material-symbols-outlined jaIcon">public</span>
+        <h6>Help Overseas Efforts</h6>
+        <p>We operate in 134 countries, helping improve the health, economic, and spiritual conditions of vulnerable communities throughout the world. <a href="https://sawso.org/">Learn More</a></p>
+        <a class="btn btn-primary jabtnmg" href="https://give.sawso.org/give/166316/#!/donation/checkout?c_src=USNwaystogive">Donate Now</a>
+      </div>
+      <div class="filter-item money">
+        <span class="material-symbols-outlined jaIcon">currency_bitcoin</span>
+        <h6>Donate Cryptocurrency</h6>
+        <p>While Bitcoin is the original cryptocurrency and most widely followed, there are several cryptocurrency options currently available to help us do the most good.</p>
+        <a class="btn btn-primary jabtnmg" href="/ways-to-give/donate-cryptocurrency">Learn More</a>
+      </div>
+      <div class="filter-item other">
+        <span class="material-symbols-outlined jaIcon">flight</span>
+        <h6>Airline Miles</h6>
+        <p>Donate airline miles to help meet needs all over the U.S.</p>
+        <a class="btn btn-primary jabtnmg" href="/ways-to-give/airline-miles">Give Miles</a>
+      </div>
+      <div class="filter-item money">
+        <span class="material-symbols-outlined jaIcon">double_arrow</span>
+        <h6>Double Your Donation</h6>
+        <p>Double the impact of your donation with an employer-matched contribution. Participate in gift-matching programs to maximize your giving.&nbsp;</p>
+        <a class="btn btn-primary jabtnmg" href="/ways-to-give/double-your-donation">Match My Donation</a>
+      </div>
+      <div class="filter-item money">
+        <span class="material-symbols-outlined jaIcon">shopping_cart</span>
+        <h6>Shop Others</h6>
+        <p>Shop hand-crafted products by artisans affiliated with The Salvation Army&rsquo;s community work in Bangladesh and Kenya. Fight poverty through fair trade principles by giving a gift of hope.</p>
+        <a class="btn btn-primary jabtnmg" href="https://usa.tradeforhope.com/">Shop Others</a>
+      </div>
     </div>
   </div>
 </div>
