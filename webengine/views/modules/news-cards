@@ -8,7 +8,7 @@
       <h4 id="news-header">News</h4>
       <a
         id="news-card-view-newsroom"
-        href="{{@location_home_url}}stories"
+        href="/stories/"
         class="d-flex align-items-center text-dark-50 text-decoration-none"
       >
         View Newsroom
@@ -151,7 +151,7 @@ function bindCustomPaginationClicks() {
       const locationZuid = getCookieByName('location_zuid');
       const response = await fetch(`https://{{instance.domain}}/stories.json?model=${locationModel}&location=${locationZuid}&limit=0&show=15&most-recent=1`);
       const stories = await response.json();
-      return {stories: stories.data, modelJumpedName: stories.modelJumpedName};
+      return {stories: stories.data, modelJumpedName: stories.modelJumpedName, newsroomUrls: stories.newsroomUrls};
     } catch (error) {
       console.error('Error in getStories:', error);
     }
@@ -175,10 +175,11 @@ function bindCustomPaginationClicks() {
 
   async function buildCardSlider() {
     try {
-      const {stories, modelJumpedName} = await getStories();
+      const {stories, modelJumpedName, newsroomUrls} = await getStories();
       const newsContainer = document.querySelector('#news-cards');
       if (stories && stories.length > 0) {
         newsContainer.classList.remove('d-none');
+        updateViewNewsroomButton(newsroomUrls);
         const swiperWrapper = document.querySelector('#news-cards .swiper-wrapper');
 
         const processedStories = await Promise.all(stories.map(async (story) => {
@@ -283,16 +284,33 @@ function updateSwiperBulletsAttribute() {
   observer.observe(document.body, { childList: true, subtree: true });
 }
 
-function updateViewNewsroomButton() {
-  const locationHomeURL = getCookieByName('location_home_url');
-  const viewNewsroomBtn = document.querySelector('#news-card-view-newsroom');
+async function newsroomExists(url) {
+  try {
+    const response = await fetch(url, { method: 'HEAD' });
+    return response.ok;
+  } catch (error) {
+    return false;
+  }
+}
 
-  viewNewsroomBtn.setAttribute('href', `${locationHomeURL}stories`);
+// Uses the first newsroom in newsroomUrls that exists; the last entry (national) is the fallback.
+async function updateViewNewsroomButton(newsroomUrls) {
+  const viewNewsroomBtn = document.querySelector('#news-card-view-newsroom');
+  if (!viewNewsroomBtn || !Array.isArray(newsroomUrls) || newsroomUrls.length === 0) return;
+
+  const fallback = newsroomUrls[newsroomUrls.length - 1];
+  let href = typeof fallback === 'string' && fallback.startsWith('/') ? fallback : '/stories/';
+  for (const url of newsroomUrls.slice(0, -1)) {
+    if (typeof url === 'string' && url.startsWith('/') && url !== href && await newsroomExists(url)) {
+      href = url;
+      break;
+    }
+  }
+  viewNewsroomBtn.setAttribute('href', href);
 }
 document.addEventListener('DOMContentLoaded', function() {
   buildCardSlider();
   updateSwiperBulletsAttribute();
-  updateViewNewsroomButton();
 });
   
 </script>

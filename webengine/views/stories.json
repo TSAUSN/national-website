@@ -165,6 +165,32 @@
   {{$totalItems = {storiescounter._num} }}
 {{/each}}
 
+(** newsroomUrls: own, division and territory newsroom paths, then national. Many newsroom items lack relational fields, so the caller checks which exist. **)
+{{$newsroomParam = {request.queryParam(location)} }}
+{{$hasNewsroomLoc = 0 }}
+{{$hasNewsroomDiv = 0 }}
+{{$hasNewsroomTer = 0 }}
+{{if {request.queryParam(model)} == '6-b4c9aba69c-h2nqvm' }}
+  {{each locations as nl WHERE z.zuid = '{$newsroomParam}' LIMIT 1 }}
+    {{$newsroomLocZUID = {nl.zuid} }}{{$hasNewsroomLoc = 1 }}
+    {{if {nl.division} }}{{$newsroomDivZUID = {nl.division} }}{{$hasNewsroomDiv = 1 }}{{/if}}
+    {{if {nl.territory} }}{{$newsroomTerZUID = {nl.territory} }}{{$hasNewsroomTer = 1 }}{{/if}}
+  {{/each}}
+{{else-if {request.queryParam(model)} == '6-acb19a94bd-4q8ftj' }}
+  {{each divisions as nd WHERE z.zuid = '{$newsroomParam}' LIMIT 1 }}
+    {{$newsroomDivZUID = {nd.zuid} }}{{$hasNewsroomDiv = 1 }}
+  {{/each}}
+{{else-if {request.queryParam(model)} == '6-deab97cfd9-wb5km4' }}
+  {{each territories as nt WHERE z.zuid = '{$newsroomParam}' LIMIT 1 }}
+    {{$newsroomTerZUID = {nt.zuid} }}{{$hasNewsroomTer = 1 }}
+  {{/each}}
+{{/if}}
+{{if {$hasNewsroomDiv} == 1 }}{{if {$hasNewsroomTer} == 0 }}
+  {{each divisions as nd WHERE z.zuid = '{$newsroomDivZUID}' LIMIT 1 }}
+    {{if {nd.territory} }}{{$newsroomTerZUID = {nd.territory} }}{{$hasNewsroomTer = 1 }}{{/if}}
+  {{/each}}
+{{/if}}{{/if}}
+
 {
   "data": [{{each stories as story {$whereClause}  limit {$limit}, {$show} }}
       {{$serviceReturn = 0}}
@@ -209,5 +235,11 @@
   "modelJumpedName": "{{ $modelJumpedName }}",
   "modelJumped": "{{$modelJumped}}",
   "modelJumpedZuid": "{{$modelJumepdZuid}}",
-  "modelJumpedNewsroomUrl": "{{truepath({$modelJumepdZuid})}}"
+  "modelJumpedNewsroomUrl": "{{truepath({$modelJumepdZuid})}}",
+  "newsroomUrls": [
+    {{if {$hasNewsroomLoc} == 1 }}"{{truepath({$newsroomLocZUID})}}stories/",{{/if}}
+    {{if {$hasNewsroomDiv} == 1 }}"{{truepath({$newsroomDivZUID})}}stories/",{{/if}}
+    {{if {$hasNewsroomTer} == 1 }}"{{truepath({$newsroomTerZUID})}}stories/",{{/if}}
+    "/stories/"
+  ]
 }
