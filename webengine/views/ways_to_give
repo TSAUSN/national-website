@@ -113,6 +113,29 @@
     margin: 0;
     padding: 0;
   }
+
+  #wtg-page #container .filter-item {
+    transition: none;
+  }
+
+  #wtg-page #container .filter-item.hidden {
+    display: none;
+  }
+
+  #wtg-page #container .filter-item.wtg-in {
+    animation: wtgCardIn .3s ease both;
+  }
+
+  @keyframes wtgCardIn {
+    from { opacity: 0; transform: scale(.96); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #wtg-page #container .filter-item.wtg-in {
+      animation: none;
+    }
+  }
 </style>
 
 <script>
@@ -120,7 +143,6 @@
     'use strict';
 
     var ONE_COL_MQ = window.matchMedia('(max-width: 599px)');
-    var TRANSITION_MS = 550;
 
     function init() {
       var container = document.querySelector('#wtg-page #container');
@@ -129,7 +151,6 @@
       var items = Array.prototype.slice.call(container.querySelectorAll('.filter-item'));
       var links = Array.prototype.slice.call(document.querySelectorAll('#wtg-page #filter a[data-filter]'));
       var frame = null;
-      var settleTimer = null;
       var lastWidth = 0;
 
       function equalize() {
@@ -157,12 +178,6 @@
         frame = window.requestAnimationFrame(equalize);
       }
 
-      function scheduleAfterTransition() {
-        schedule();
-        clearTimeout(settleTimer);
-        settleTimer = setTimeout(schedule, TRANSITION_MS);
-      }
-
       links.forEach(function (link) {
         link.addEventListener('click', function (e) {
           e.preventDefault();
@@ -181,7 +196,13 @@
             el.setAttribute('aria-hidden', show ? 'false' : 'true');
           });
 
-          scheduleAfterTransition();
+          items.forEach(function (el) { el.classList.remove('wtg-in'); });
+          void container.offsetWidth;
+          items.forEach(function (el) {
+            if (!el.classList.contains('hidden')) el.classList.add('wtg-in');
+          });
+
+          schedule();
         });
       });
 
