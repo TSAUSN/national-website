@@ -1,3 +1,71 @@
+(** 301 to the related location's redirect_url unless ?redirect=false or the page has its own external_link. **)
+(** Services and content pages: the location field; none if a division or territory is set; else a parent location. **)
+(** Informational pages and Ways to Give: only when exactly one location owns the page. Location pages redirect in their view. **)
+{{$rdModel = {!this.set_zuid} }}
+{{$rdFromFields = 0 }}
+{{$rdFromOwners = 0 }}
+{{$rdHasURL = 0 }}
+{{if {$rdModel} == '6-fef1bbcecc-cjfmfq' }}{{$rdFromFields = 1 }}{{/if}}
+{{if {$rdModel} == '6-aa8c819c86-953qkz' }}{{$rdFromFields = 1 }}{{/if}}
+{{if {$rdModel} == '6-b29d85ada7-5kzkcc' }}{{$rdFromFields = 1 }}{{/if}}
+{{if {$rdModel} == '6-f8c59d8382-h4z4pc' }}{{$rdFromFields = 1 }}{{/if}}
+{{if {$rdModel} == '6-c4d6a894f1-rtzv2z' }}{{$rdFromFields = 1 }}{{/if}}
+{{if {$rdModel} == '6-cee4dda7e4-0md6ts' }}{{$rdFromFields = 1 }}{{/if}}
+{{if {$rdModel} == '6-8489c3a590-kn21jh' }}{{$rdFromFields = 1 }}{{/if}}
+{{if {$rdModel} == '6-c2b7f2a9ad-k4frxv' }}{{$rdFromOwners = 1 }}{{/if}}
+{{if {$rdModel} == '6-b4f2a1b9fb-mbm1pq' }}{{$rdFromOwners = 1 }}{{/if}}
+{{if {request.queryParam(redirect)} == 'false' }}{{$rdFromFields = 0 }}{{$rdFromOwners = 0 }}{{/if}}
+{{if {!this.external_link} }}{{$rdFromFields = 0 }}{{$rdFromOwners = 0 }}{{/if}}
+{{if {$rdFromFields} == 1 }}
+    {{if {!this.location} }}
+        {{$rdURL = {locations.filter({!this.location}).redirect_url} }}
+        {{$rdHasURL = 1 }}
+    {{else}}
+        {{$rdParentLocationName = {locations.filter({this.parent_zuid}).name} }}
+        {{if {!this.division} == '' }}{{if {!this.territory} == '' }}{{if {$rdParentLocationName} }}
+            {{$rdURL = {locations.filter({this.parent_zuid}).redirect_url} }}
+            {{$rdHasURL = 1 }}
+        {{/if}}{{/if}}{{/if}}
+    {{/if}}
+{{/if}}
+{{if {$rdFromOwners} == 1 }}
+    {{$rdHasList = 0 }}
+    {{$rdHasOwnerLists = 0 }}
+    {{if {$rdModel} == '6-c2b7f2a9ad-k4frxv' }}
+        {{each informational_pages as rdSelf WHERE z.zuid = '{this.zuid}' LIMIT 1 }}
+            {{if {rdSelf.locations} }}{{$rdList = {rdSelf.locations} }}{{$rdHasList = 1 }}{{else-if {rdSelf.location} }}{{$rdList = {rdSelf.location} }}{{$rdHasList = 1 }}{{/if}}
+            {{if {rdSelf.divisions} }}{{$rdHasOwnerLists = 1 }}{{else-if {rdSelf.division} }}{{$rdHasOwnerLists = 1 }}{{/if}}
+            {{if {rdSelf.territories} }}{{$rdHasOwnerLists = 1 }}{{else-if {rdSelf.territory} }}{{$rdHasOwnerLists = 1 }}{{/if}}
+        {{/each}}
+        {{if {$rdHasList} == 0 }}{{if {$rdHasOwnerLists} == 0 }}
+            {{each informational_pages as rdParent WHERE z.zuid = '{this.parent_zuid}' LIMIT 1 }}
+                {{if {rdParent.locations} }}{{$rdList = {rdParent.locations} }}{{$rdHasList = 1 }}{{else-if {rdParent.location} }}{{$rdList = {rdParent.location} }}{{$rdHasList = 1 }}{{/if}}
+            {{/each}}
+        {{/if}}{{/if}}
+    {{else}}
+        {{each ways_to_give as rdSelf WHERE z.zuid = '{this.zuid}' LIMIT 1 }}
+            {{if {rdSelf.locations} }}{{$rdList = {rdSelf.locations} }}{{$rdHasList = 1 }}{{/if}}
+        {{/each}}
+    {{/if}}
+    {{if {$rdHasList} == 1 }}
+        {{$rdLocationCount = 0 }}
+        {{each locations as rdLoc WHERE find_in_set(z.zuid, '{$rdList}') }}
+            {{if {$rdLocationCount} == 0 }}
+                {{$rdOwnerURL = {rdLoc.redirect_url} }}
+                {{$rdLocationCount = 1 }}
+            {{else}}
+                {{$rdLocationCount = 2 }}
+            {{/if}}
+        {{/each}}
+        {{if {$rdLocationCount} == 1 }}
+            {{$rdURL = {$rdOwnerURL} }}
+            {{$rdHasURL = 1 }}
+        {{/if}}
+    {{/if}}
+{{/if}}
+{{if {$rdHasURL} == 1 }}{{if {$rdURL} }}
+    {{ response.redirect301({$rdURL}) }}
+{{/if}}{{/if}}
 <!-- Start dev instance -->
 {{ if {instance.env} == 'dev'}}
 <!-- QA Form Modal -->

@@ -369,39 +369,6 @@
     {{if {$ipOwnerLevel} != 0 }}{{$ipUseTerritory = {$ipHasOwnerTerritory} }}{{/if}}
 {{/if}}
 
-(** Redirect to the related location's redirect_url, unless the URL has ?redirect=false or the page has its own external_link (its view redirects there). **)
-(** Services and content pages: the location field; none when a division or territory is set instead; else a parent location. **)
-(** Informational pages and Ways to Give: a single owning location only. Location pages redirect in their own view. **)
-{{$relatedRedirect = 0 }}
-{{$relatedRedirectFromFields = 0 }}
-{{if {this.set_zuid} == {$servicesModelZUID} }}{{$relatedRedirectFromFields = 1 }}{{/if}}
-{{if {this.set_zuid} == {$contactUsModelZUID} }}{{$relatedRedirectFromFields = 1 }}{{/if}}
-{{if {this.set_zuid} == {$aboutUsModelZUID} }}{{$relatedRedirectFromFields = 1 }}{{/if}}
-{{if {this.set_zuid} == {$storiesLandingPageModelZUID} }}{{$relatedRedirectFromFields = 1 }}{{/if}}
-{{if {this.set_zuid} == {$eventsLandingPageModelZUID} }}{{$relatedRedirectFromFields = 1 }}{{/if}}
-{{if {this.set_zuid} == {$leadershipLandingPageModelZUID} }}{{$relatedRedirectFromFields = 1 }}{{/if}}
-{{if {this.set_zuid} == {$volunteerPageModelZUID} }}{{$relatedRedirectFromFields = 1 }}{{/if}}
-{{if {$relatedRedirectFromFields} == 1 }}
-    {{if {!this.location} }}
-        {{$relatedRedirectURL = {locations.filter({!this.location}).redirect_url} }}
-        {{$relatedRedirect = 1 }}
-    {{else}}
-        {{if {!this.division} == '' }}{{if {!this.territory} == '' }}{{if {$parentLocationName} }}
-            {{$relatedRedirectURL = {locations.filter({this.parent_zuid}).redirect_url} }}
-            {{$relatedRedirect = 1 }}
-        {{/if}}{{/if}}{{/if}}
-    {{/if}}
-{{/if}}
-{{if {$ipOwnerLevel} == 1 }}
-    {{$relatedRedirectURL = {locations.filter({$ipOwnerLocationZUID}).redirect_url} }}
-    {{$relatedRedirect = 1 }}
-{{/if}}
-{{if {$relatedRedirect} == 1 }}{{if {!this.external_link} == '' }}
-    {{if {$relatedRedirectURL} && {request.queryParam(redirect)} != 'false' }}
-        {{ response.redirect301({$relatedRedirectURL}) }}
-    {{/if}}
-{{/if}}{{/if}}
-
 
 <script>
   const cookieManager = {
