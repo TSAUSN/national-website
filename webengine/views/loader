@@ -17,14 +17,16 @@
 {{if {request.queryParam(redirect)} == 'false' }}{{$rdFromFields = 0 }}{{$rdFromOwners = 0 }}{{/if}}
 {{if {!this.external_link} }}{{$rdFromFields = 0 }}{{$rdFromOwners = 0 }}{{/if}}
 {{if {$rdFromFields} == 1 }}
+    (** Exact-match lookups: locations.filter() returns the first location when the ZUID is not a location. **)
     {{if {!this.location} }}
-        {{$rdURL = {locations.filter({!this.location}).redirect_url} }}
-        {{$rdHasURL = 1 }}
+        {{each locations as rdRelLoc WHERE z.zuid = '{!this.location}' LIMIT 1 }}
+            {{$rdURL = {rdRelLoc.redirect_url} }}{{$rdHasURL = 1 }}
+        {{/each}}
     {{else}}
-        {{$rdParentLocationName = {locations.filter({this.parent_zuid}).name} }}
-        {{if {!this.division} == '' }}{{if {!this.territory} == '' }}{{if {$rdParentLocationName} }}
-            {{$rdURL = {locations.filter({this.parent_zuid}).redirect_url} }}
-            {{$rdHasURL = 1 }}
+        {{if {!this.division} == '' }}{{if {!this.territory} == '' }}{{if {this.parent_zuid} }}
+            {{each locations as rdParentLoc WHERE z.zuid = '{this.parent_zuid}' LIMIT 1 }}
+                {{$rdURL = {rdParentLoc.redirect_url} }}{{$rdHasURL = 1 }}
+            {{/each}}
         {{/if}}{{/if}}{{/if}}
     {{/if}}
 {{/if}}
