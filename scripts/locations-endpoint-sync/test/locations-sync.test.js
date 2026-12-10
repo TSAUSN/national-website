@@ -11,8 +11,10 @@
 //
 // What this file covers:
 //   Debounce and queueing of rebuilds, retries on timeouts and 503/504, payload validation,
-//   cache-buster URLs, Authorization headers, missing env vars, partial PUT failures, webhook
-//   classification, and that error logs never print request config or tokens.
+//   cache-buster URLs, URL joining (buildUrl), skip/limit paging, zuid dedupe, Authorization
+//   headers, missing env vars, partial PUT failures, webhook classification, that log lines
+//   never print URLs, zpw, request config or tokens (safeMessage), and that runtime code never
+//   writes log files.
 //
 // How it stays offline:
 //   axios is replaced with an in-memory stub and console.error is captured, so nothing touches
@@ -37,7 +39,7 @@ const path = require('path');
 // Paths to the code under test and the fake module id used for the axios stub.
 const SRC = path.join(__dirname, '..', 'src');
 const AXIOS_STUB_ID = path.join(__dirname, '__axios_stub__.js');
-const OPTIONAL_ENV = ['LOCATIONS_MIN_COUNT'];
+const OPTIONAL_ENV = ['LOCATIONS_MIN_COUNT', 'LOCATIONS_PAGE_SIZE'];
 
 // All URLs below are placeholders, not real Zesty.io URLs (see the disclaimer at the top).
 // Fake env applied before every test. Same variable names as deploy.config.example.json
@@ -65,6 +67,12 @@ const LIVE_PUT_URL = 'https://api.example.test/v1/web/views/LIVE';
 const PUBLISH_PARAMS = { action: 'publish', purge_cache: true };
 const DATA = [{ id: 1, name: 'A' }, { id: 2, name: 'B' }];
 const CACHE_BUSTER_RE = /[?&]_cb=\d+$/;
+const PAGE_PARAMS_RE = /[?&]skip=(\d+)&limit=(\d+)$/;
+
+// The structured ERROR line locations-sync.js logs when a run fails (`page` is 0-based or null).
+const failLine = (action, message, page = null) => JSON.stringify({
+  severity: 'ERROR', event: 'locations_rebuild_failed', action, page, message,
+});
 
 // Route require('axios') to a stub, whether or not axios is installed.
 const originalResolve = Module._resolveFilename;
@@ -109,9 +117,10 @@ async function waitFor(cond, label) {
 }
 
 let h; // per-test harness
-// Real Date.now and console.error, saved so afterEach can restore them.
+// Real Date.now, console.error and console.log, saved so afterEach can restore them.
 const realDateNow = Date.now;
 const realConsoleError = console.error;
+const realConsoleLog = console.log;
 
 // Before each test: reset env, create a fresh harness, freeze the clock, capture errors,
 // install the axios stub and reload the src modules so no run state carries over.
@@ -121,10 +130,11 @@ beforeEach(() => {
 
   h = {
     now: 1000000,
-    gets: [], // { url (cache-buster stripped), rawUrl, config }
+    gets: [], // { url (cache-buster and skip/limit stripped), rawUrl, skip, limit, config }
     puts: [], // { url, body, params, headers }
     events: [], // ordered I/O events
     errors: [], // console.error lines
+    logs: [], // console.log lines
     unexpected: [],
     allowedGetUrls: [LIVE_URL, PREVIEW_URL],
     overlap: [],
@@ -138,20 +148,24 @@ beforeEach(() => {
   // Tests move time forward by changing h.now; errors are collected instead of printed.
   Date.now = () => h.now;
   console.error = (...args) => h.errors.push(args.join(' '));
+  console.log = (...args) => h.logs.push(args.join(' '));
 
   // In-memory axios: records every GET/PUT, rejects any URL the test didn't expect, and
   // flags overlapping runs. Responses come from h.getImpl / h.putImpl or the defaults.
+  // Every GET must carry `skip`/`limit` page params followed by a cache-buster.
   cacheModule(AXIOS_STUB_ID, {
     async get(rawUrl, config) {
-      const url = rawUrl.replace(CACHE_BUSTER_RE, '');
-      if (!h.allowedGetUrls.includes(url) || url === rawUrl) {
+      const paged = rawUrl.replace(CACHE_BUSTER_RE, '');
+      const pageMatch = paged.match(PAGE_PARAMS_RE);
+      const url = paged.replace(PAGE_PARAMS_RE, '');
+      if (!h.allowedGetUrls.includes(url) || paged === rawUrl || !pageMatch) {
         h.unexpected.push(`GET ${rawUrl}`);
         throw new Error(`un-stubbed axios.get ${rawUrl}`);
       }
       // A GET starting while anything else is outstanding means two runs overlap.
       if (h.activeGets > 0 || h.activePuts > 0) h.overlap.push(`GET ${url}`);
       const index = h.gets.length;
-      h.gets.push({ url, rawUrl, config });
+      h.gets.push({ url, rawUrl, skip: Number(pageMatch[1]), limit: Number(pageMatch[2]), config });
       h.events.push(`get:${url}`);
       h.activeGets += 1;
       try {
@@ -202,6 +216,7 @@ beforeEach(() => {
 afterEach(() => {
   Date.now = realDateNow;
   console.error = realConsoleError;
+  console.log = realConsoleLog;
   assert.deepEqual(h.unexpected, [], 'no un-stubbed axios calls');
   assert.deepEqual(h.overlap, [], 'never more than one run executing at once');
   // Invariant: every LIVE PUT publishes, and only follows a live-domain fetch (never an update run).
@@ -450,7 +465,7 @@ test('failed in-flight update still runs the queued publish', async () => {
   await Promise.all([update.promise, pub.promise]);
   assert.equal(update.rejected, false);
   assert.equal(pub.rejected, false);
-  assert.deepEqual(h.errors, ['locationsSync: rebuild failed: Request failed with status code 404']);
+  assert.deepEqual(h.errors, [failLine('update', 'Request failed with status code 404', 0)]);
   assert.equal(livePuts().length, 1);
   assert.deepEqual(h.gets.map((g) => g.url), [PREVIEW_URL, LIVE_URL]);
 });
@@ -464,7 +479,7 @@ test('failed publish run clears state; next publish starts immediately', async (
   const first = track(trigger(true, 'publish'));
   await first.promise;
   assert.equal(first.rejected, false);
-  assert.match(h.errors.at(-1), /^locationsSync: rebuild failed: /);
+  assert.match(h.errors.at(-1), /"event":"locations_rebuild_failed"/);
 
   h.now += 1;
   const errorCount = h.errors.length;
@@ -489,7 +504,7 @@ test('fetch does not retry a 404', async () => {
   h.getImpl = () => { throw httpError(404); };
   await trigger(true, 'publish');
   assert.equal(h.gets.length, 1);
-  assert.deepEqual(h.errors, ['locationsSync: rebuild failed: Request failed with status code 404']);
+  assert.deepEqual(h.errors, [failLine('publish', 'Request failed with status code 404', 0)]);
   assert.equal(h.puts.length, 0);
 });
 
@@ -497,7 +512,7 @@ test('fetch gives up after 3 x 503', async () => {
   h.getImpl = () => { throw httpError(503); };
   await trigger(true, 'publish');
   assert.equal(h.gets.length, 3);
-  assert.deepEqual(h.errors, ['locationsSync: rebuild failed: Request failed with status code 503']);
+  assert.deepEqual(h.errors, [failLine('publish', 'Request failed with status code 503', 0)]);
   assert.equal(h.puts.length, 0);
 });
 
@@ -567,7 +582,7 @@ for (const [text, action, live] of CLASSIFICATION) {
 // A request timeout (ECONNABORTED) is retried like a 503.
 test('fetch retries a timeout', async () => {
   h.getImpl = (url, i) => {
-    if (i === 0) throw Object.assign(new Error('timeout of 120000ms exceeded'), { code: 'ECONNABORTED' });
+    if (i === 0) throw Object.assign(new Error('timeout of 60000ms exceeded'), { code: 'ECONNABORTED' });
     return DATA;
   };
   await trigger(true, 'publish');
@@ -588,7 +603,7 @@ for (const [name, payload] of [
     assert.equal(h.gets.length, 1);
     assert.equal(h.puts.length, 0);
     assert.equal(h.errors.length, 1);
-    assert.match(h.errors[0], /^locationsSync: rebuild failed: invalid payload/);
+    assert.match(JSON.parse(h.errors[0]).message, /^invalid payload/);
   });
 }
 
@@ -597,13 +612,13 @@ test('payload below LOCATIONS_MIN_COUNT writes nothing', async () => {
   process.env.LOCATIONS_MIN_COUNT = '3';
   await trigger(true, 'publish');
   assert.equal(h.puts.length, 0);
-  assert.match(h.errors[0], /^locationsSync: rebuild failed: invalid payload/);
+  assert.match(JSON.parse(h.errors[0]).message, /^invalid payload/);
 });
 
 // Cache-buster: `?_cb=` on a plain path, `&_cb=` when the path already has a query, new on each retry.
 test('GET URL gets a cache-buster with a single "?"', async () => {
   await trigger(true, 'publish');
-  assert.equal(h.gets[0].rawUrl, `${LIVE_URL}?_cb=${h.now}`);
+  assert.equal(h.gets[0].rawUrl, `${LIVE_URL}?skip=0&limit=250&_cb=${h.now}`);
 });
 
 test('GET URL cache-buster is appended with "&" when the path has a query', async () => {
@@ -611,7 +626,7 @@ test('GET URL cache-buster is appended with "&" when the path has a query', asyn
   h.allowedGetUrls.push('https://preview.test/loc.json?zpw=secret');
   await trigger(false, 'update');
   const { rawUrl } = h.gets[0];
-  assert.equal(rawUrl, `https://preview.test/loc.json?zpw=secret&_cb=${h.now}`);
+  assert.equal(rawUrl, `https://preview.test/loc.json?zpw=secret&skip=0&limit=250&_cb=${h.now}`);
   assert.equal(rawUrl.split('?').length, 2);
 });
 
@@ -624,7 +639,7 @@ test('each retry attempt gets a fresh cache-buster', async () => {
   await trigger(true, 'publish');
   assert.equal(h.gets.length, 2);
   assert.notEqual(h.gets[0].rawUrl, h.gets[1].rawUrl);
-  for (const g of h.gets) assert.match(g.rawUrl, /^https:\/\/live\.test\/loc\.json\?_cb=\d+$/);
+  for (const g of h.gets) assert.match(g.rawUrl, /^https:\/\/live\.test\/loc\.json\?skip=0&limit=250&_cb=\d+$/);
 });
 
 // Fetches from the website never send the Zesty token.
@@ -655,18 +670,18 @@ test('missing required env vars fail the run without fetching', async () => {
   assert.equal(h.gets.length, 0);
   assert.equal(h.puts.length, 0);
   assert.deepEqual(h.errors, [
-    'locationsSync: rebuild failed: missing required env vars: DEV_TOKEN, LOCATIONS_VIEW_DEV_ZUID',
+    failLine('publish', 'missing required env vars: DEV_TOKEN, LOCATIONS_VIEW_DEV_ZUID'),
   ]);
 });
 
-// One view PUT failing doesn't block the other; both errors are logged and the run fails.
+// One view PUT failing doesn't block the other; the run fails with a single structured ERROR
+// line that names the failed view and its status.
 test('one PUT failing still writes the other and the run fails', async () => {
   h.putImpl = (url) => { if (url === LIVE_PUT_URL) throw httpError(500); };
   await trigger(true, 'publish');
   assert.equal(h.puts.length, 2);
   assert.deepEqual(h.errors, [
-    'updateLocationsView: view write failed for LIVE: Request failed with status code 500',
-    'locationsSync: rebuild failed: Request failed with status code 500',
+    failLine('publish', 'view write failed for LIVE: Request failed with status code 500'),
   ]);
 });
 
@@ -675,17 +690,31 @@ test('DEV PUT failing still writes LIVE, and the run fails', async () => {
   await trigger(true, 'publish');
   assert.equal(livePuts().length, 1);
   assert.deepEqual(h.errors, [
-    'updateLocationsView: view write failed for DEV: Request failed with status code 401',
-    'locationsSync: rebuild failed: Request failed with status code 401',
+    failLine('publish', 'view write failed for DEV: Request failed with status code 401'),
   ]);
 });
 
-// Calling updateLocationsView directly for a draft-only write rejects when that PUT fails.
+test('both PUTs failing log one ERROR line naming both views', async () => {
+  h.putImpl = (url) => { throw httpError(url === DEV_PUT_URL ? 401 : 500); };
+  await trigger(true, 'publish');
+  assert.deepEqual(h.errors, [failLine('publish',
+    'view write failed for DEV: Request failed with status code 401; '
+    + 'view write failed for LIVE: Request failed with status code 500')]);
+});
+
+// Calling updateLocationsView directly for a draft-only write rejects when that PUT fails, logs
+// nothing itself, and doesn't rethrow the axios error (which carries the request config/token).
 test('updateLocationsView rejects when its only PUT fails', async () => {
-  h.putImpl = () => { throw httpError(401); };
+  h.putImpl = () => {
+    throw Object.assign(httpError(401), { config: { headers: { Authorization: 'Bearer tok' } } });
+  };
   const { updateLocationsView } = require(path.join(SRC, 'zesty-view-commit.js'));
-  await assert.rejects(updateLocationsView(DATA, { publish: false }), /status code 401/);
-  assert.deepEqual(h.errors, ['updateLocationsView: view write failed for DEV: Request failed with status code 401']);
+  await assert.rejects(updateLocationsView(DATA, { publish: false }), (err) => {
+    assert.equal(err.message, 'view write failed for DEV: Request failed with status code 401');
+    assert.equal(err.config, undefined);
+    return true;
+  });
+  assert.deepEqual(h.errors, []);
 });
 
 // Error logs contain only the message, so the token and zpw value never appear.
@@ -696,5 +725,184 @@ test('errors print only the message, never the request config', async () => {
     throw Object.assign(httpError(404), { config: { url, headers: { Authorization: 'Bearer tok' } } });
   };
   await trigger(true, 'publish');
-  assert.deepEqual(h.errors, ['locationsSync: rebuild failed: Request failed with status code 404']);
+  assert.deepEqual(h.errors, [failLine('publish', 'Request failed with status code 404', 0)]);
+});
+
+// buildUrl joins domain and path with exactly one `/` and appends params after an existing query.
+test('buildUrl normalizes slashes and appends params with "&" after an existing query', () => {
+  const url = h.sync.buildUrl('https://preview.test/', '//loc.json?zpw=x', { skip: 0, limit: 250 });
+  assert.equal(url, 'https://preview.test/loc.json?zpw=x&skip=0&limit=250');
+  assert.equal(url.replace('https://', '').match(/\/+/g).join(''), '/', 'one "/" between host and path');
+  assert.equal(url.split('?').length, 2);
+});
+
+test('buildUrl uses "?" when the path has no query, and adds nothing for no params', () => {
+  assert.equal(h.sync.buildUrl('https://live.test', 'loc.json', { skip: 500, limit: 250 }),
+    'https://live.test/loc.json?skip=500&limit=250');
+  assert.equal(h.sync.buildUrl('https://live.test//', '/loc.json'), 'https://live.test/loc.json');
+});
+
+// Returns `count` placeholder items starting at id `from`.
+const items = (from, count) => Array.from({ length: count }, (_, i) => ({ id: from + i }));
+
+// Paging: full pages continue, the first short page ends the fetch, and all pages are joined.
+test('fetches 250 + 250 + 37 items in three pages and writes all 537', async () => {
+  const sizes = { 0: 250, 250: 250, 500: 37 };
+  h.getImpl = (url, i) => items(h.gets[i].skip, sizes[h.gets[i].skip]);
+  await trigger(true, 'publish');
+  assert.deepEqual(h.gets.map((g) => g.skip), [0, 250, 500]);
+  assert.deepEqual(h.gets.map((g) => g.limit), [250, 250, 250]);
+  assert.deepEqual(h.gets.map((g) => g.url), [LIVE_URL, LIVE_URL, LIVE_URL]);
+  assert.equal(h.puts.length, 2);
+  const written = JSON.parse(devPuts()[0].body.code);
+  assert.equal(written.length, 537);
+  assert.deepEqual(written.map((x) => x.id), items(0, 537).map((x) => x.id));
+  assert.deepEqual(h.errors, []);
+  assert.deepEqual(h.logs.map((l) => JSON.parse(l)), [{
+    severity: 'INFO', event: 'locations_rebuilt', action: 'publish', count: 537, pages: 3, duplicates: 0, publish: true,
+  }]);
+});
+
+// An item shifting across a page boundary mid-run shows up on two pages; it's written once
+// (first occurrence kept) and the INFO line reports how many were dropped.
+test('items repeated across pages are deduped by zuid, keeping the first', async () => {
+  process.env.LOCATIONS_PAGE_SIZE = '3';
+  const pages = {
+    0: [{ zuid: 'a', v: 1 }, { zuid: 'b', v: 1 }, { zuid: 'c', v: 1 }],
+    3: [{ zuid: 'c', v: 2 }, { zuid: 'd', v: 1 }, { zuid: 'b', v: 2 }],
+    6: [{ zuid: 'e', v: 1 }],
+  };
+  h.getImpl = (url, i) => pages[h.gets[i].skip];
+  await trigger(true, 'publish');
+  const written = JSON.parse(devPuts()[0].body.code);
+  assert.deepEqual(written, [
+    { zuid: 'a', v: 1 }, { zuid: 'b', v: 1 }, { zuid: 'c', v: 1 }, { zuid: 'd', v: 1 }, { zuid: 'e', v: 1 },
+  ]);
+  assert.deepEqual(h.logs.map((l) => JSON.parse(l)), [{
+    severity: 'INFO', event: 'locations_rebuilt', action: 'publish', count: 5, pages: 3, duplicates: 2, publish: true,
+  }]);
+});
+
+test('items without a zuid are never dropped by the dedupe', async () => {
+  h.getImpl = () => [{ id: 1 }, { id: 1 }, { zuid: '' }, { zuid: '' }];
+  await trigger(true, 'publish');
+  assert.equal(JSON.parse(devPuts()[0].body.code).length, 4);
+  assert.equal(JSON.parse(h.logs[0]).duplicates, 0);
+});
+
+test('LOCATIONS_PAGE_SIZE sets the page size', async () => {
+  process.env.LOCATIONS_PAGE_SIZE = '2';
+  h.getImpl = (url, i) => items(h.gets[i].skip, h.gets[i].skip < 4 ? 2 : 1);
+  await trigger(false, 'update');
+  assert.deepEqual(h.gets.map((g) => [g.skip, g.limit]), [[0, 2], [2, 2], [4, 2]]);
+  assert.equal(JSON.parse(devPuts()[0].body.code).length, 5);
+});
+
+// Each page is retried on its own; a page that still fails fails the whole run and writes nothing.
+test('page 2 failing after its retries writes nothing and logs the page index', async () => {
+  h.getImpl = (url, i) => {
+    if (h.gets[i].skip === 250) throw httpError(503);
+    return items(h.gets[i].skip, 250);
+  };
+  await trigger(true, 'publish');
+  assert.deepEqual(h.gets.map((g) => g.skip), [0, 250, 250, 250]);
+  assert.equal(h.puts.length, 0, 'updateLocationsView never called');
+  assert.deepEqual(h.errors, [failLine('publish', 'Request failed with status code 503', 1)]);
+  assert.deepEqual(h.logs, []);
+});
+
+test('a page retried after a 504 continues paging from the same skip', async () => {
+  h.getImpl = (url, i) => {
+    if (i === 1) throw httpError(504);
+    return items(h.gets[i].skip, h.gets[i].skip === 0 ? 250 : 3);
+  };
+  await trigger(true, 'publish');
+  assert.deepEqual(h.gets.map((g) => g.skip), [0, 250, 250]);
+  assert.equal(JSON.parse(devPuts()[0].body.code).length, 253);
+});
+
+// A source that ignores skip/limit (returns more than `limit`) fails instead of duplicating items.
+test('a page larger than the limit fails the run', async () => {
+  h.getImpl = () => items(0, 251);
+  await trigger(true, 'publish');
+  assert.equal(h.gets.length, 1);
+  assert.equal(h.puts.length, 0);
+  assert.equal(JSON.parse(h.errors[0]).page, 0);
+  assert.match(JSON.parse(h.errors[0]).message, /ignores paging/);
+});
+
+test('paging stops at the 100-page safety cap and writes nothing', async () => {
+  process.env.LOCATIONS_PAGE_SIZE = '1';
+  h.getImpl = (url, i) => items(i, 1);
+  await trigger(true, 'publish');
+  assert.equal(h.gets.length, 100);
+  assert.equal(h.puts.length, 0);
+  assert.match(JSON.parse(h.errors[0]).message, /page cap of 100/);
+});
+
+// No log line (success or failure) ever carries the zpw value, a URL or the token.
+test('no log line contains zpw=, a URL or the token', async () => {
+  process.env.LOCATIONS_ENDPOINT_PATH = '//loc.json?zpw=secret';
+  process.env.DEV_TOKEN = 'tok-secret';
+  h.allowedGetUrls.push('https://preview.test/loc.json?zpw=secret');
+  await trigger(false, 'update');
+  h.now += 100000;
+  h.getImpl = (url) => {
+    throw Object.assign(new Error(`connect ECONNREFUSED ${url}`), {
+      config: { url, headers: { Authorization: 'Bearer tok-secret' } },
+    });
+  };
+  await trigger(false, 'update');
+  assert.equal(h.logs.length, 1);
+  assert.equal(h.errors.length, 1);
+  for (const line of [...h.logs, ...h.errors]) {
+    assert.ok(!line.includes('zpw='), `no zpw in: ${line}`);
+    assert.ok(!line.includes('secret'), `no secret in: ${line}`);
+    assert.ok(!/https?:\/\//.test(line), `no URL in: ${line}`);
+  }
+});
+
+// safeMessage scrubs absolute and protocol-relative URLs, Bearer tokens, and zpw entirely.
+test('safeMessage replaces protocol-relative //host/... URLs', () => {
+  const { safeMessage } = h.sync;
+  assert.equal(safeMessage(new Error('GET //preview.test/loc.json?x=1 failed')), 'GET [url] failed');
+  assert.equal(safeMessage(new Error('"//preview.test/a" refused')), '"[url] refused');
+  assert.equal(safeMessage(new Error('fetch https://live.test/a?b=c failed')), 'fetch [url] failed');
+  assert.equal(safeMessage(new Error('status 404; 50/50 split')), 'status 404; 50/50 split');
+});
+
+test('safeMessage scrubs Bearer tokens', () => {
+  const { safeMessage } = h.sync;
+  assert.equal(safeMessage(new Error('Authorization: Bearer tok-secret rejected')),
+    'Authorization: Bearer [redacted] rejected');
+  assert.equal(safeMessage(new Error('bearer abc.def')), 'Bearer [redacted]');
+});
+
+test('safeMessage removes zpw=<value> completely', () => {
+  const { safeMessage } = h.sync;
+  assert.equal(safeMessage(new Error('bad query zpw=secret&skip=0')), 'bad query [redacted]&skip=0');
+  assert.equal(safeMessage(new Error('ZPW=Secret and zpw= too')), '[redacted] and [redacted] too');
+  for (const msg of ['zpw=a', '?zpw=b', 'x zpw=c y', '//h/p?zpw=d', 'https://h/p?zpw=e']) {
+    const out = safeMessage(new Error(msg));
+    assert.ok(!/zpw=/i.test(out), `no zpw= in: ${out}`);
+  }
+});
+
+// No file logging: the old logger.js (logToFile/errorLogToFile) wrote to `logs/` inside the
+// container and broke on Cloud Run. Runtime code must log to the console only.
+test('runtime code never writes files or uses the old file logger', () => {
+  const fs = require('fs');
+  const root = path.join(__dirname, '..');
+  const files = [path.join(root, 'index.js'),
+    ...fs.readdirSync(SRC).filter((f) => f.endsWith('.js')).map((f) => path.join(SRC, f))];
+  assert.ok(files.length > 1);
+  assert.equal(fs.existsSync(path.join(SRC, 'logger.js')), false, 'src/logger.js must not exist');
+  for (const file of files) {
+    const source = fs.readFileSync(file, 'utf8');
+    const name = path.relative(root, file);
+    assert.doesNotMatch(source, /require\(\s*['"](node:)?fs(\/promises)?['"]\s*\)/, `${name} requires fs`);
+    assert.doesNotMatch(source, /from\s+['"](node:)?fs(\/promises)?['"]/, `${name} imports fs`);
+    assert.doesNotMatch(source, /\b(logger|logToFile|errorLogToFile)\b/, `${name} references a file logger`);
+    assert.doesNotMatch(source, /\b(writeFile|appendFile|createWriteStream)(Sync)?\b/, `${name} writes files`);
+  }
 });

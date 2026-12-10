@@ -15,9 +15,10 @@ Runs two ways from the same handler (`src/webhook-handler.js`):
    ```
    gcloud services enable cloudfunctions.googleapis.com cloudbuild.googleapis.com run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com --project=PROJECT_ID
    ```
-2. Create the secret the function needs (value comes from the existing `.env`):
+2. Create the secret the function needs (value comes from the existing `.env`). Use `printf %s`
+   so no trailing newline ends up in the secret:
    ```
-   gcloud secrets create locations-webhook-dev-token --project=PROJECT_ID --data-file=- <<< "YOUR_DEV_TOKEN"
+   printf %s "$TOKEN" | gcloud secrets create locations-webhook-dev-token --project=PROJECT_ID --data-file=-
    ```
 3. Grant the Cloud Functions runtime service account access to that secret (the default
    compute service account unless you've set a custom one):
@@ -53,6 +54,39 @@ one.
 
 After the first deploy, point the Zesty webhook at the printed Cloud Run URL instead of the
 old server's address.
+
+## Fetching the source in pages
+
+The source view (`webengine/views/generate-locations.json`) holds ~3,500 locations, too many
+to render in one request before the gateway times out. Each rebuild fetches it in pages with
+`?skip=N&limit=PAGE_SIZE` (plus a `_cb` cache-buster), stops at the first page shorter than
+the page size, joins the pages, drops repeated items by `zuid` (keeping the first) and validates
+the full array before writing anything. The view sorts by `zuid` so page boundaries stay stable
+between requests; the dedupe covers an item published or deleted mid-run shifting another one
+across a boundary. Without `skip`/`limit` the view still returns every item (now in `zuid`
+order), so other consumers are unaffected.
+
+Optional env vars (in `envVars`):
+- `LOCATIONS_PAGE_SIZE` - items per page. Default `250`. At most 100 pages are fetched per
+  run; hitting that cap fails the run.
+- `LOCATIONS_FETCH_TIMEOUT_MS` - timeout for each page request. Default `60000` (60s).
+- `LOCATIONS_FETCH_MAX_RETRIES` - attempts per page on a timeout or 502/503/504. Default `3`.
+- `LOCATIONS_FETCH_RETRY_DELAY_MS` - backoff base, multiplied by the attempt number. Default `15000`.
+
+If any page still fails after its retries, the whole run fails and no view is written.
+`LOCATIONS_ENDPOINT_PATH` may start with or without `/` and may carry its own query string
+(e.g. `zpw`); the domain and path are joined with exactly one `/`.
+
+Each run logs one structured JSON line: on success
+`{"severity":"INFO","event":"locations_rebuilt","action":...,"count":...,"pages":...,"duplicates":...,"publish":...}`
+(`duplicates` is how many repeated zuids were dropped), on failure
+`{"severity":"ERROR","event":"locations_rebuild_failed","action":...,"page":...,"message":...}`
+(`page` is the 0-based index of the page that failed, or `null` if the failure wasn't a page
+fetch; a failed view write names the view ZUID and HTTP status in `message`). URLs, query
+strings, `zpw` and tokens are never logged.
+
+All logs go to stdout/stderr (Cloud Logging); file logging (the old `logs/` folder) was
+intentionally removed because writing files inside the Cloud Run container failed.
 
 ## Local testing against the Cloud Functions runtime
 

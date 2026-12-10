@@ -37,9 +37,11 @@ async function putViewCode(config, viewZuid, code, publish) {
 // draft-only - the dev domain serves draft content, so it never needs publishing) and,
 // only when `publish` is true, to the live view (LOCATIONS_VIEW_ZUID). The live view is
 // skipped entirely on non-publishing triggers so it doesn't accumulate unpublished draft
-// versions from updates that aren't meant to go live yet. Every write is attempted and each
-// failure is printed; rejects with the first failure if any failed, otherwise resolves to the
-// view zuids written.
+// versions from updates that aren't meant to go live yet. Every write is attempted. Nothing is
+// logged here: if any write failed, rejects with a new Error naming each failed view zuid and
+// its error message (e.g. the HTTP status), which the caller logs once via its sanitized ERROR
+// line. The original axios errors (which carry the request config and token) are not rethrown.
+// Otherwise resolves to the view zuids written.
 async function updateLocationsView(data, { publish = true } = {}) {
   const config = getConfig();
   const code = JSON.stringify(data, null, 2);
@@ -50,13 +52,12 @@ async function updateLocationsView(data, { publish = true } = {}) {
     writes.push(putViewCode(config, config.liveViewZuid, code, publish));
   }
   const results = await Promise.allSettled(writes);
-  results.forEach((result, i) => {
-    if (result.status === 'rejected') {
-      console.error(`updateLocationsView: view write failed for ${viewZuids[i]}:`, result.reason && result.reason.message);
-    }
-  });
-  const failed = results.find((result) => result.status === 'rejected');
-  if (failed) throw failed.reason;
+  const failures = results
+    .map((result, i) => (result.status === 'rejected'
+      ? `view write failed for ${viewZuids[i]}: ${(result.reason && result.reason.message) || result.reason}`
+      : null))
+    .filter(Boolean);
+  if (failures.length) throw new Error(failures.join('; '));
   return viewZuids;
 }
 

@@ -1,23 +1,33 @@
+{{if {request.queryParam(skip)} }}
+{{$skip = {request.queryParam(skip)} }}
+{{else}}
+{{$skip = 0}}
+{{end-if}}
+{{if {request.queryParam(limit)} }}
+{{$limit = {request.queryParam(limit)} }}
+{{else}}
+{{$limit = 100000}}
+{{end-if}}
 [
-  {{each locations as location}}
+  {{each locations as location LIMIT {$skip}, {$limit} SORT BY location.zuid ASC }}
   {
     "zuid": "{{location.zuid}}",
     "name": "{{location.name.htmlentities()}}",
     "site_name": "{{location.site_name.htmlentities()}}",
-    "latitude": "{{location.latitude}}",
-    "longitude": "{{location.longitude}}",
+    "latitude": "{{location.latitude.escapeForJs()}}",
+    "longitude": "{{location.longitude.escapeForJs()}}",
     "hours_of_operation": "{{location.hours_of_operation.escapeForJs()}}",
     "address": "{{location.address.htmlentities().escapeForJs()}}",
     "contact_number": "{{location.contact_number.escapeForJs() }}",
-    "property_type": "{{location.property_type}}",
-    "state": "{{states.filter(z.zuid = "{location.state}").state_code}}",
-    "city": "{{cities.filter(z.zuid = "{location.city}").title}}",
-    "territory": "{{location.territory}}",
-    "division": "{{location.division}}",
+    "property_type": "{{location.property_type.escapeForJs()}}",
+    "state": "{{states.filter(z.zuid = "{location.state}").state_code.escapeForJs()}}",
+    "city": "{{cities.filter(z.zuid = "{location.city}").title.escapeForJs()}}",
+    "territory": "{{location.territory.escapeForJs()}}",
+    "division": "{{location.division.escapeForJs()}}",
     "url": "{{location.getUrl()}}",
     "redirect_url": "{{location.redirect_url.htmlentities().escapeForJs()}}",
-    "service_types": "{{location.services_offered}}",
-    "zipcode": "{{location.zipcode}}"
+    "service_types": "{{location.services_offered.escapeForJs()}}",
+    "zipcode": "{{location.zipcode.escapeForJs()}}"
   }{{location._arraycomma}}
   {{/each}}
 ]
