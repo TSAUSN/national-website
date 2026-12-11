@@ -24,7 +24,8 @@ const KNOWN_ISSUES = {
   news_archive: { includes: 'line 1 includes modules/news-archive-search; the view is components/news-archive-search' },
   'find-story.json': { braces: 'line 65 is missing a } after .state' },
   'stories.json': { blocks: '{{if}} on line 42 is never closed' },
-  'service-catalog.json': { blocks: '{{if}} on line 2 is never closed before {{/each}}' }
+  'service-catalog.json': { blocks: '{{if}} on line 2 is never closed before {{/each}}' },
+  'modules/zip-search': { zipIf: 'lines 145-185 test location.zipcode in an if; zips like 03038 drop out of the address' }
 };
 
 const views = listViews();
@@ -66,6 +67,15 @@ for (const view of views) {
         .filter((i) => !knownViews.has(i.target))
         .map((i) => `line ${i.line}: ${i.target}`);
       assert.deepEqual(missing, [], 'include target is not a view in webengine/views or zesty.config.json');
+    });
+
+    // Parsley evaluates if conditions as code, so a zip like 03038 is an invalid
+    // numeric literal: the page returns 400 or the zip is lost. Test zips in an each WHERE.
+    test('no if condition reads a zipcode field', opts('zipIf'), () => {
+      const found = [...src.matchAll(/\{\{\s*(?:if|else-if)\b[^}]*\{[^}]*zipcode[^}]*\}/g)].map(
+        (m) => `line ${src.slice(0, m.index).split('\n').length}: ${m[0]}`
+      );
+      assert.deepEqual(found, []);
     });
 
     if (!view.rel.endsWith('.json')) {

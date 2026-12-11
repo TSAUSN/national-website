@@ -244,28 +244,29 @@
 {{$faHasAddress = 0 }}
 {{$faHasCityRef = 0 }}
 {{$faHasStateRef = 0 }}
+(** Zip presence is tested in SQL: an if on a 0-prefixed zip can fail as an invalid numeric literal. **)
 {{$faHasZip = 0 }}
 {{if {$faLevel} == 1 }}
     {{each locations as faUnit WHERE z.zuid = '{$faZUID}' LIMIT 1 }}
         {{if {faUnit.address} }}{{$faAddress = {faUnit.address} }}{{$faHasAddress = 1 }}{{/if}}
         {{if {faUnit.city} }}{{$faCityRef = {faUnit.city} }}{{$faHasCityRef = 1 }}{{/if}}
         {{if {faUnit.state} }}{{$faStateRef = {faUnit.state} }}{{$faHasStateRef = 1 }}{{/if}}
-        {{if {faUnit.zipcode} }}{{$faZip = {faUnit.zipcode} }}{{$faHasZip = 1 }}{{/if}}
     {{/each}}
+    {{each locations as faZipUnit WHERE z.zuid = '{$faZUID}' AND zipcode != '' LIMIT 1 }}{{$faZip = {faZipUnit.zipcode} }}{{$faHasZip = 1 }}{{/each}}
 {{else-if {$faLevel} == 2 }}
     {{each divisions as faUnit WHERE z.zuid = '{$faZUID}' LIMIT 1 }}
         {{if {faUnit.address} }}{{$faAddress = {faUnit.address} }}{{$faHasAddress = 1 }}{{/if}}
         {{if {faUnit.city} }}{{$faCityRef = {faUnit.city} }}{{$faHasCityRef = 1 }}{{/if}}
         {{if {faUnit.state} }}{{$faStateRef = {faUnit.state} }}{{$faHasStateRef = 1 }}{{/if}}
-        {{if {faUnit.zipcode} }}{{$faZip = {faUnit.zipcode} }}{{$faHasZip = 1 }}{{/if}}
     {{/each}}
+    {{each divisions as faZipUnit WHERE z.zuid = '{$faZUID}' AND zipcode != '' LIMIT 1 }}{{$faZip = {faZipUnit.zipcode} }}{{$faHasZip = 1 }}{{/each}}
 {{else-if {$faLevel} == 3 }}
     {{each territories as faUnit WHERE z.zuid = '{$faZUID}' LIMIT 1 }}
         {{if {faUnit.address} }}{{$faAddress = {faUnit.address} }}{{$faHasAddress = 1 }}{{/if}}
         {{if {faUnit.city} }}{{$faCityRef = {faUnit.city} }}{{$faHasCityRef = 1 }}{{/if}}
         {{if {faUnit.state} }}{{$faStateRef = {faUnit.state} }}{{$faHasStateRef = 1 }}{{/if}}
-        {{if {faUnit.zipcode} }}{{$faZip = {faUnit.zipcode} }}{{$faHasZip = 1 }}{{/if}}
     {{/each}}
+    {{each territories as faZipUnit WHERE z.zuid = '{$faZUID}' AND zipcode != '' LIMIT 1 }}{{$faZip = {faZipUnit.zipcode} }}{{$faHasZip = 1 }}{{/each}}
 {{/if}}
 
 {{$faHasCity = 0 }}
