@@ -24,19 +24,25 @@
   content="{{ globals.site_name }}"
 />
 
-{{if {!this.og_image} }}  
+(** Share image: og_image, then hero_image, image, contact_us_image. Empty-state placeholders count as empty; with no image the tags are omitted. **)
+{{ $share_image = }}
+{{if {!this.og_image} }}{{ $share_image = {!this.og_image.getImage()} }}{{/if}}
+{{if {$share_image.replace(SAL_EmptyStates_,x).length()} < {$share_image.length()} }}{{ $share_image = }}{{/if}}
+{{if !{$share_image} && {!this.hero_image} }}{{ $share_image = {!this.hero_image.getImage()} }}{{/if}}
+{{if {$share_image.replace(SAL_EmptyStates_,x).length()} < {$share_image.length()} }}{{ $share_image = }}{{/if}}
+{{if !{$share_image} && {!this.image} }}{{ $share_image = {!this.image.getImage()} }}{{/if}}
+{{if {$share_image.replace(SAL_EmptyStates_,x).length()} < {$share_image.length()} }}{{ $share_image = }}{{/if}}
+{{if !{$share_image} && {!this.contact_us_image} }}{{ $share_image = {!this.contact_us_image.getImage()} }}{{/if}}
+{{if {$share_image.replace(SAL_EmptyStates_,x).length()} < {$share_image.length()} }}{{ $share_image = }}{{/if}}
+
+{{if {$share_image} }}
 <meta
   property="og:image"
-  content="{{ !this.og_image.getImage() }}"
+  content="{{ $share_image }}"
 />
 <meta
   property="twitter:image:src"
-  content="{{ !this.og_image.getImage() }}"
-/>
-{{else}}
-<meta
-  property="og:image"
-  content="{{ globals.default_og_image.getImage() }}"
+  content="{{ $share_image }}"
 />
 {{/if}}
 
