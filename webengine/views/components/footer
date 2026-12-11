@@ -1,5 +1,308 @@
 {{$contactImage = {homepage.first().contact_us_image.getImage()} }}
 {{$nationalVolunteerURL = {truepath(7-d8b3f99bc0-707gmt)} }}
+(** Footer address: the page's own unit, resolved as modules/client-global-navigation resolves the location cookies; change both together. **)
+(** faLevel: 1 location, 2 division, 3 territory, 0 national (HQ address). **)
+(** faOwnUnit 1: the page always sets its own context, so the rendered address stands; 0: a persisted location may set the context. **)
+{{$faLevel = 0 }}
+{{$faOwnUnit = 0 }}
+{{$faContentPage = 0 }}
+{{if {this.set_zuid} == '6-b4c9aba69c-h2nqvm' }}
+    {{$faOwnUnit = 1 }}{{$faLevel = 1 }}{{$faZUID = {this.zuid} }}
+{{else-if {this.set_zuid} == '6-acb19a94bd-4q8ftj' }}
+    {{$faOwnUnit = 1 }}{{$faLevel = 2 }}{{$faZUID = {this.zuid} }}
+{{else-if {this.set_zuid} == '6-deab97cfd9-wb5km4' }}
+    {{$faOwnUnit = 1 }}{{$faLevel = 3 }}{{$faZUID = {this.zuid} }}
+{{else-if {this.set_zuid} == '6-a0898ca2c1-krnm0f' }}
+    {{$faOwnUnit = 1 }}
+{{else-if {this.set_zuid} == '6-ce888daf92-fpzvz1' }}
+    {{$faOwnUnit = 1 }}
+    {{if {!this.territory} }}{{$faLevel = 3 }}{{$faZUID = {!this.territory} }}{{/if}}
+{{else-if {this.set_zuid} == '6-dcd5c9b192-tgsnht' }}
+    {{$faOwnUnit = 1 }}
+    {{if {!this.state} }}
+        {{$faCityStateZUID = {!this.state} }}
+        {{each states as faCityState WHERE z.zuid = '{$faCityStateZUID}' LIMIT 1 }}
+            {{if {faCityState.territory} }}{{$faLevel = 3 }}{{$faZUID = {faCityState.territory} }}{{/if}}
+        {{/each}}
+    {{/if}}
+{{/if}}
+
+(** Services, Contact Us, About Us, landing pages and volunteer pages: own location, division or territory field, then the parent location, division or territory. **)
+{{if {this.set_zuid} == '6-fef1bbcecc-cjfmfq' }}{{$faContentPage = 1 }}{{/if}}
+{{if {this.set_zuid} == '6-aa8c819c86-953qkz' }}{{$faContentPage = 1 }}{{/if}}
+{{if {this.set_zuid} == '6-b29d85ada7-5kzkcc' }}{{$faContentPage = 1 }}{{/if}}
+{{if {this.set_zuid} == '6-f8c59d8382-h4z4pc' }}{{$faContentPage = 1 }}{{/if}}
+{{if {this.set_zuid} == '6-c4d6a894f1-rtzv2z' }}{{$faContentPage = 1 }}{{/if}}
+{{if {this.set_zuid} == '6-cee4dda7e4-0md6ts' }}{{$faContentPage = 1 }}{{/if}}
+{{if {this.set_zuid} == '6-8489c3a590-kn21jh' }}{{$faContentPage = 1 }}{{/if}}
+{{if {$faContentPage} == 1 }}
+    {{$faOwnUnit = 1 }}
+    {{if {!this.location} }}
+        {{$faLevel = 1 }}{{$faZUID = {!this.location} }}
+    {{else-if {!this.division} }}
+        {{$faLevel = 2 }}{{$faZUID = {!this.division} }}
+    {{else-if {!this.territory} }}
+        {{$faLevel = 3 }}{{$faZUID = {!this.territory} }}
+    {{else}}
+        {{each locations as faParentLocation WHERE z.zuid = '{this.parent_zuid}' LIMIT 1 }}
+            {{if {faParentLocation.name} }}{{$faLevel = 1 }}{{$faZUID = {faParentLocation.zuid} }}{{/if}}
+        {{/each}}
+        {{if {$faLevel} == 0 }}
+            {{each divisions as faParentDivision WHERE z.zuid = '{this.parent_zuid}' LIMIT 1 }}
+                {{if {faParentDivision.name} }}{{$faLevel = 2 }}{{$faZUID = {faParentDivision.zuid} }}{{/if}}
+            {{/each}}
+        {{/if}}
+        {{if {$faLevel} == 0 }}
+            {{each territories as faParentTerritory WHERE z.zuid = '{this.parent_zuid}' LIMIT 1 }}
+                {{if {faParentTerritory.name} }}{{$faLevel = 3 }}{{$faZUID = {faParentTerritory.zuid} }}{{/if}}
+            {{/each}}
+        {{/if}}
+    {{/if}}
+{{/if}}
+
+(** Informational pages, Ways to Give, stories and events: the owner, with the informational page owner rules. Stories and events list their locations in property, as in get-page-ownership.json. **)
+{{$faOwnerLevel = 0 }}
+{{$faHasOwnerLocation = 0 }}
+{{$faHasOwnerDivision = 0 }}
+{{$faHasOwnerTerritory = 0 }}
+{{$faUseDivision = 0 }}
+{{$faUseTerritory = 0 }}
+{{$faResolveOwner = 0 }}
+{{$faHasLocationList = 0 }}
+{{$faHasDivisionList = 0 }}
+{{$faHasTerritoryList = 0 }}
+{{if {this.set_zuid} == '6-c2b7f2a9ad-k4frxv' }}
+    {{$faResolveOwner = 1 }}
+    {{each informational_pages as faSelf WHERE z.zuid = '{this.zuid}' LIMIT 1 }}
+        {{if {faSelf.locations} }}{{$faLocationList = {faSelf.locations} }}{{$faHasLocationList = 1 }}{{else-if {faSelf.location} }}{{$faLocationList = {faSelf.location} }}{{$faHasLocationList = 1 }}{{/if}}
+        {{if {faSelf.divisions} }}{{$faDivisionList = {faSelf.divisions} }}{{$faHasDivisionList = 1 }}{{else-if {faSelf.division} }}{{$faDivisionList = {faSelf.division} }}{{$faHasDivisionList = 1 }}{{/if}}
+        {{if {faSelf.territories} }}{{$faTerritoryList = {faSelf.territories} }}{{$faHasTerritoryList = 1 }}{{else-if {faSelf.territory} }}{{$faTerritoryList = {faSelf.territory} }}{{$faHasTerritoryList = 1 }}{{/if}}
+    {{/each}}
+    {{if {$faHasLocationList} == 0 }}{{if {$faHasDivisionList} == 0 }}{{if {$faHasTerritoryList} == 0 }}
+        {{each informational_pages as faParent WHERE z.zuid = '{this.parent_zuid}' LIMIT 1 }}
+            {{if {faParent.locations} }}{{$faLocationList = {faParent.locations} }}{{$faHasLocationList = 1 }}{{else-if {faParent.location} }}{{$faLocationList = {faParent.location} }}{{$faHasLocationList = 1 }}{{/if}}
+            {{if {faParent.divisions} }}{{$faDivisionList = {faParent.divisions} }}{{$faHasDivisionList = 1 }}{{else-if {faParent.division} }}{{$faDivisionList = {faParent.division} }}{{$faHasDivisionList = 1 }}{{/if}}
+            {{if {faParent.territories} }}{{$faTerritoryList = {faParent.territories} }}{{$faHasTerritoryList = 1 }}{{else-if {faParent.territory} }}{{$faTerritoryList = {faParent.territory} }}{{$faHasTerritoryList = 1 }}{{/if}}
+        {{/each}}
+    {{/if}}{{/if}}{{/if}}
+{{/if}}
+{{if {this.set_zuid} == '6-b4f2a1b9fb-mbm1pq' }}
+    {{$faResolveOwner = 1 }}
+    {{each ways_to_give as faWtgSelf WHERE z.zuid = '{this.zuid}' LIMIT 1 }}
+        {{if {faWtgSelf.locations} }}{{$faLocationList = {faWtgSelf.locations} }}{{$faHasLocationList = 1 }}{{/if}}
+        {{if {faWtgSelf.divisions} }}{{$faDivisionList = {faWtgSelf.divisions} }}{{$faHasDivisionList = 1 }}{{/if}}
+        {{if {faWtgSelf.territories} }}{{$faTerritoryList = {faWtgSelf.territories} }}{{$faHasTerritoryList = 1 }}{{/if}}
+    {{/each}}
+{{/if}}
+{{if {this.set_zuid} == '6-80c7e29486-k0pq6s' }}
+    {{$faResolveOwner = 1 }}
+    {{each stories as faStorySelf WHERE z.zuid = '{this.zuid}' LIMIT 1 }}
+        {{if {faStorySelf.property} }}{{$faLocationList = {faStorySelf.property} }}{{$faHasLocationList = 1 }}{{/if}}
+    {{/each}}
+{{/if}}
+{{if {this.set_zuid} == '6-a2dbc1a6e2-x4pzmx' }}
+    {{$faResolveOwner = 1 }}
+    {{each events as faEventSelf WHERE z.zuid = '{this.zuid}' LIMIT 1 }}
+        {{if {faEventSelf.property} }}{{$faLocationList = {faEventSelf.property} }}{{$faHasLocationList = 1 }}{{/if}}
+    {{/each}}
+{{/if}}
+{{if {$faResolveOwner} == 1 }}
+
+    {{$faHasLocation = 0 }}
+    {{$faHasDivision = 0 }}
+    {{$faHasTerritory = 0 }}
+    {{$faMultiLocation = 0 }}
+    {{$faMultiDivision = 0 }}
+    {{$faMultiTerritory = 0 }}
+
+    {{if {$faHasLocationList} == 1 }}
+        {{each locations as faLoc WHERE find_in_set(z.zuid, '{$faLocationList}') }}
+            {{$faLocHasDiv = 0 }}
+            {{$faLocHasTer = 0 }}
+            {{if {faLoc.division} }}{{$faLocDiv = {faLoc.division} }}{{$faLocHasDiv = 1 }}{{/if}}
+            {{if {faLoc.territory} }}{{$faLocTer = {faLoc.territory} }}{{$faLocHasTer = 1 }}{{/if}}
+            (** A location without a territory takes its division's. **)
+            {{if {$faLocHasTer} == 0 }}{{if {$faLocHasDiv} == 1 }}
+                {{each divisions as faLocDivision WHERE z.zuid = '{$faLocDiv}' LIMIT 1 }}
+                    {{if {faLocDivision.territory} }}{{$faLocTer = {faLocDivision.territory} }}{{$faLocHasTer = 1 }}{{/if}}
+                {{/each}}
+            {{/if}}{{/if}}
+            {{if {$faHasLocation} == 1 }}
+                {{$faMultiLocation = 1 }}
+                {{if {$faMultiDivision} == 0 }}
+                    {{$faSame = 0 }}
+                    {{if {$faLocHasDiv} == 1 }}{{if {$faLocDiv} == {$faOwnerDivisionZUID} }}{{$faSame = 1 }}{{/if}}{{/if}}
+                    {{if {$faSame} == 0 }}{{$faMultiDivision = 1 }}{{/if}}
+                {{/if}}
+                {{if {$faMultiTerritory} == 0 }}
+                    {{$faSame = 0 }}
+                    {{if {$faLocHasTer} == 1 }}{{if {$faLocTer} == {$faOwnerTerritoryZUID} }}{{$faSame = 1 }}{{/if}}{{/if}}
+                    {{if {$faSame} == 0 }}{{$faMultiTerritory = 1 }}{{/if}}
+                {{/if}}
+            {{else}}
+                {{$faHasLocation = 1 }}
+                {{$faOwnerLocationZUID = {faLoc.zuid} }}
+                {{$faHasOwnerLocation = 1 }}
+                {{if {$faLocHasDiv} == 1 }}{{$faOwnerDivisionZUID = {$faLocDiv} }}{{$faHasOwnerDivision = 1 }}{{else}}{{$faMultiDivision = 1 }}{{/if}}
+                {{if {$faLocHasTer} == 1 }}{{$faOwnerTerritoryZUID = {$faLocTer} }}{{$faHasOwnerTerritory = 1 }}{{else}}{{$faMultiTerritory = 1 }}{{/if}}
+            {{/if}}
+        {{/each}}
+    {{/if}}
+
+    {{if {$faHasLocation} == 0 }}{{if {$faHasDivisionList} == 1 }}
+        {{each divisions as faDiv WHERE find_in_set(z.zuid, '{$faDivisionList}') }}
+            {{$faDivHasTer = 0 }}
+            {{if {faDiv.territory} }}{{$faDivTer = {faDiv.territory} }}{{$faDivHasTer = 1 }}{{/if}}
+            {{if {$faHasDivision} == 1 }}
+                {{$faMultiDivision = 1 }}
+                {{if {$faMultiTerritory} == 0 }}
+                    {{$faSame = 0 }}
+                    {{if {$faDivHasTer} == 1 }}{{if {$faDivTer} == {$faOwnerTerritoryZUID} }}{{$faSame = 1 }}{{/if}}{{/if}}
+                    {{if {$faSame} == 0 }}{{$faMultiTerritory = 1 }}{{/if}}
+                {{/if}}
+            {{else}}
+                {{$faHasDivision = 1 }}
+                {{$faOwnerDivisionZUID = {faDiv.zuid} }}
+                {{$faHasOwnerDivision = 1 }}
+                {{if {$faDivHasTer} == 1 }}{{$faOwnerTerritoryZUID = {$faDivTer} }}{{$faHasOwnerTerritory = 1 }}{{else}}{{$faMultiTerritory = 1 }}{{/if}}
+            {{/if}}
+        {{/each}}
+    {{/if}}{{/if}}
+
+    {{if {$faHasLocation} == 0 }}{{if {$faHasDivision} == 0 }}{{if {$faHasTerritoryList} == 1 }}
+        {{each territories as faTer WHERE find_in_set(z.zuid, '{$faTerritoryList}') }}
+            {{if {$faHasTerritory} == 1 }}
+                {{$faMultiTerritory = 1 }}
+            {{else}}
+                {{$faHasTerritory = 1 }}
+                {{$faOwnerTerritoryZUID = {faTer.zuid} }}
+                {{$faHasOwnerTerritory = 1 }}
+            {{/if}}
+        {{/each}}
+    {{/if}}{{/if}}{{/if}}
+
+    {{if {$faHasLocation} == 1 }}
+        {{if {$faMultiLocation} == 0 }}
+            {{$faOwnerLevel = 1 }}
+        {{else-if {$faMultiDivision} == 0 }}
+            {{$faOwnerLevel = 2 }}
+        {{else-if {$faMultiTerritory} == 0 }}
+            {{$faOwnerLevel = 3 }}
+        {{/if}}
+    {{else-if {$faHasDivision} == 1 }}
+        {{if {$faMultiDivision} == 0 }}
+            {{$faOwnerLevel = 2 }}
+        {{else-if {$faMultiTerritory} == 0 }}
+            {{$faOwnerLevel = 3 }}
+        {{/if}}
+    {{else-if {$faHasTerritory} == 1 }}
+        {{if {$faMultiTerritory} == 0 }}
+            {{$faOwnerLevel = 3 }}
+        {{/if}}
+    {{/if}}
+
+    (** Fill gaps in the derived hierarchy: the division's own territory, then the page fields. **)
+    {{if {$faOwnerLevel} == 2 }}
+        {{each divisions as faOwnerDiv WHERE z.zuid = '{$faOwnerDivisionZUID}' LIMIT 1 }}
+            {{if {faOwnerDiv.territory} }}{{$faOwnerTerritoryZUID = {faOwnerDiv.territory} }}{{$faHasOwnerTerritory = 1 }}{{/if}}
+        {{/each}}
+    {{/if}}
+    {{if {$faOwnerLevel} == 1 }}{{if {$faHasOwnerDivision} == 0 }}{{if {$faHasDivisionList} == 1 }}
+        {{each divisions as faOwnerDiv WHERE find_in_set(z.zuid, '{$faDivisionList}') LIMIT 1 }}
+            {{$faOwnerDivisionZUID = {faOwnerDiv.zuid} }}
+            {{$faHasOwnerDivision = 1 }}
+        {{/each}}
+    {{/if}}{{/if}}{{/if}}
+    {{if {$faOwnerLevel} == 1 }}{{$faUseDivision = {$faHasOwnerDivision} }}{{/if}}
+    {{if {$faOwnerLevel} == 2 }}{{$faUseDivision = 1 }}{{/if}}
+    {{if {$faUseDivision} == 1 }}{{if {$faHasOwnerTerritory} == 0 }}
+        {{each divisions as faOwnerDiv WHERE z.zuid = '{$faOwnerDivisionZUID}' LIMIT 1 }}
+            {{if {faOwnerDiv.territory} }}{{$faOwnerTerritoryZUID = {faOwnerDiv.territory} }}{{$faHasOwnerTerritory = 1 }}{{/if}}
+        {{/each}}
+    {{/if}}{{/if}}
+    {{if {$faOwnerLevel} == 1 }}{{if {$faHasOwnerTerritory} == 0 }}{{if {$faHasTerritoryList} == 1 }}
+        {{each territories as faOwnerTer WHERE find_in_set(z.zuid, '{$faTerritoryList}') LIMIT 1 }}
+            {{$faOwnerTerritoryZUID = {faOwnerTer.zuid} }}
+            {{$faHasOwnerTerritory = 1 }}
+        {{/each}}
+    {{/if}}{{/if}}{{/if}}
+    {{if {$faOwnerLevel} == 2 }}{{if {$faHasOwnerTerritory} == 0 }}{{if {$faHasTerritoryList} == 1 }}
+        {{each territories as faOwnerTer WHERE find_in_set(z.zuid, '{$faTerritoryList}') LIMIT 1 }}
+            {{$faOwnerTerritoryZUID = {faOwnerTer.zuid} }}
+            {{$faHasOwnerTerritory = 1 }}
+        {{/each}}
+    {{/if}}{{/if}}{{/if}}
+    {{if {$faOwnerLevel} != 0 }}{{$faUseTerritory = {$faHasOwnerTerritory} }}{{/if}}
+{{/if}}
+
+{{if {$faResolveOwner} == 1 }}
+    {{if {$faOwnerLevel} == 1 }}{{$faLevel = 1 }}{{$faZUID = {$faOwnerLocationZUID} }}{{/if}}
+    {{if {$faOwnerLevel} == 2 }}{{$faLevel = 2 }}{{$faZUID = {$faOwnerDivisionZUID} }}{{/if}}
+    {{if {$faOwnerLevel} == 3 }}{{$faLevel = 3 }}{{$faZUID = {$faOwnerTerritoryZUID} }}{{/if}}
+{{/if}}
+
+{{$faHasAddress = 0 }}
+{{$faHasCityRef = 0 }}
+{{$faHasStateRef = 0 }}
+{{$faHasZip = 0 }}
+{{if {$faLevel} == 1 }}
+    {{each locations as faUnit WHERE z.zuid = '{$faZUID}' LIMIT 1 }}
+        {{if {faUnit.address} }}{{$faAddress = {faUnit.address} }}{{$faHasAddress = 1 }}{{/if}}
+        {{if {faUnit.city} }}{{$faCityRef = {faUnit.city} }}{{$faHasCityRef = 1 }}{{/if}}
+        {{if {faUnit.state} }}{{$faStateRef = {faUnit.state} }}{{$faHasStateRef = 1 }}{{/if}}
+        {{if {faUnit.zipcode} }}{{$faZip = {faUnit.zipcode} }}{{$faHasZip = 1 }}{{/if}}
+    {{/each}}
+{{else-if {$faLevel} == 2 }}
+    {{each divisions as faUnit WHERE z.zuid = '{$faZUID}' LIMIT 1 }}
+        {{if {faUnit.address} }}{{$faAddress = {faUnit.address} }}{{$faHasAddress = 1 }}{{/if}}
+        {{if {faUnit.city} }}{{$faCityRef = {faUnit.city} }}{{$faHasCityRef = 1 }}{{/if}}
+        {{if {faUnit.state} }}{{$faStateRef = {faUnit.state} }}{{$faHasStateRef = 1 }}{{/if}}
+        {{if {faUnit.zipcode} }}{{$faZip = {faUnit.zipcode} }}{{$faHasZip = 1 }}{{/if}}
+    {{/each}}
+{{else-if {$faLevel} == 3 }}
+    {{each territories as faUnit WHERE z.zuid = '{$faZUID}' LIMIT 1 }}
+        {{if {faUnit.address} }}{{$faAddress = {faUnit.address} }}{{$faHasAddress = 1 }}{{/if}}
+        {{if {faUnit.city} }}{{$faCityRef = {faUnit.city} }}{{$faHasCityRef = 1 }}{{/if}}
+        {{if {faUnit.state} }}{{$faStateRef = {faUnit.state} }}{{$faHasStateRef = 1 }}{{/if}}
+        {{if {faUnit.zipcode} }}{{$faZip = {faUnit.zipcode} }}{{$faHasZip = 1 }}{{/if}}
+    {{/each}}
+{{/if}}
+
+{{$faHasCity = 0 }}
+{{if {$faHasCityRef} == 1 }}
+    {{each cities as faCityItem WHERE z.zuid = '{$faCityRef}' LIMIT 1 }}
+        {{if {faCityItem.title} }}{{$faCity = {faCityItem.title} }}{{$faHasCity = 1 }}{{/if}}
+    {{/each}}
+{{/if}}
+
+(** State name: the unit's, then (owners only) its division's, then its territory's. **)
+{{$faHasState = 0 }}
+{{if {$faHasStateRef} == 1 }}
+    {{each states as faStateItem WHERE z.zuid = '{$faStateRef}' LIMIT 1 }}
+        {{if {faStateItem.name} }}{{$faState = {faStateItem.name} }}{{$faHasState = 1 }}{{/if}}
+    {{/each}}
+{{/if}}
+{{if {$faHasState} == 0 }}{{if {$faLevel} == 1 }}{{if {$faUseDivision} == 1 }}
+    {{each divisions as faStateDivision WHERE z.zuid = '{$faOwnerDivisionZUID}' LIMIT 1 }}
+        {{if {faStateDivision.state} }}
+            {{each states as faStateItem WHERE z.zuid = '{faStateDivision.state}' LIMIT 1 }}
+                {{if {faStateItem.name} }}{{$faState = {faStateItem.name} }}{{$faHasState = 1 }}{{/if}}
+            {{/each}}
+        {{/if}}
+    {{/each}}
+{{/if}}{{/if}}{{/if}}
+{{if {$faHasState} == 0 }}{{if {$faLevel} != 3 }}{{if {$faUseTerritory} == 1 }}
+    {{each territories as faStateTerritory WHERE z.zuid = '{$faOwnerTerritoryZUID}' LIMIT 1 }}
+        {{if {faStateTerritory.state} }}
+            {{each states as faStateItem WHERE z.zuid = '{faStateTerritory.state}' LIMIT 1 }}
+                {{if {faStateItem.name} }}{{$faState = {faStateItem.name} }}{{$faHasState = 1 }}{{/if}}
+            {{/each}}
+        {{/if}}
+    {{/each}}
+{{/if}}{{/if}}{{/if}}
+
+{{$faComplete = 0 }}
+{{if {$faHasAddress} == 1 }}{{if {$faHasCity} == 1 }}{{if {$faHasState} == 1 }}{{$faComplete = 1 }}{{/if}}{{/if}}{{/if}}
 <footer
   class="bg-light-gray py-5"
   data-component-type="footer"
@@ -409,7 +712,7 @@
       </div>
 
       <div class="text-center footer-text small flex-grow-1">
-        <p class="mb-0 footer__address"></p>
+        <p class="mb-0 footer__address"{{if {$faOwnUnit} == 1 }} data-page-unit{{/if}}>{{if {$faComplete} == 1 }}{{$faAddress}}, <span class="text-title-case">{{$faCity}}</span>, {{$faState}}{{if {$faHasZip} == 1 }} {{$faZip}}{{/if}}{{else}}615 Slaters Lane, Alexandria, Virginia 22314{{/if}} | 1-800-SAL-ARMY |</p>
         <p class="mb-0">
           <a
             class="text-decoration-none text-dark-100"
@@ -681,7 +984,7 @@
         class="footer-text small w-100"
         style="font-size: 12px"
       >
-        <p class="mb-0 d-inline footer__address"></p>
+        <p class="mb-0 d-inline footer__address"{{if {$faOwnUnit} == 1 }} data-page-unit{{/if}}>{{if {$faComplete} == 1 }}{{$faAddress}}, <span class="text-title-case">{{$faCity}}</span>, {{$faState}}{{if {$faHasZip} == 1 }} {{$faZip}}{{/if}}{{else}}615 Slaters Lane, Alexandria, Virginia 22314{{/if}} | 1-800-SAL-ARMY |</p>
         <p class="mb-0 d-inline"><a     class="text-decoration-none text-dark-100" href="{{ truepath(7-a6a5ef9b80-f04ndj) }}">Privacy Policy</a> | © The Salvation Army National Headquarters</p>
       </div>
 
@@ -1083,33 +1386,41 @@ function getSlug() {
   
   return '';
 }
+// The address is server-rendered. Where a persisted location may set the page context,
+// show that context's address once the cookies are set, as the header does.
 function footerAddress() {
-  const city = getCookieByName('location_city');
-  const state = getCookieByName('location_state');
-  const address = getCookieByName('location_address');
-  const zipcode = getCookieByName('location_zipcode'); 
-  let fullAddress = '';
-  const fullAddressContainers = document.querySelectorAll('.footer__address');
+  const cookieValue = (name) => {
+    const value = getCookieByName(name);
+    return value && value !== 'null' && value !== 'undefined' ? value : '';
+  };
+  const titleCase = (text) => text.split(' ').map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+  const city = cookieValue('location_city');
+  const state = cookieValue('location_state');
+  const address = cookieValue('location_address');
+  const zipcode = cookieValue('location_zipcode');
+  const phone = ' | 1-800-SAL-ARMY |';
+  let writeAddress;
 
   if (city && state && address) {
-    let addrArr = [];
-    let cityText = `<span class="text-title-case">${city}</span>`
-    let stateText = `${state} ${zipcode}`;
-    addrArr.push(address);
-    addrArr.push(cityText);
-    addrArr.push(stateText);
-    fullAddress = addrArr.join(", ");
+    const stateText = zipcode ? `${state} ${zipcode}` : state;
+    writeAddress = (container) => {
+      const citySpan = document.createElement('span');
+      citySpan.className = 'text-title-case';
+      citySpan.textContent = titleCase(city);
+      container.textContent = '';
+      container.append(`${address}, `, citySpan, `, ${stateText}${phone}`);
+    };
+  } else if (cookieValue('location_name') === 'NATIONAL') {
+    writeAddress = (container) => {
+      container.textContent = `615 Slaters Lane, Alexandria, Virginia 22314${phone}`;
+    };
   } else {
-    fullAddress = "615 Slaters Lane, Alexandria, Virginia 22314"
+    return;
   }
-  fullAddress += " | 1-800-SAL-ARMY |";
-  
-  fullAddressContainers.forEach((fullAddressContainer) =>{
 
-    fullAddressContainer.innerHTML = fullAddress;
-  })
+  document.querySelectorAll('.footer__address:not([data-page-unit])').forEach(writeAddress);
 }
-footerAddress();
+Promise.resolve(window.cookiesReady).then(footerAddress);
 setFooterNavStatus();
 updateSocialLinkURL();
       document.querySelectorAll('a').forEach(link => {
