@@ -1,0 +1,349 @@
+{{ include modules/hero-full-ways-to-give }}
+
+(** Owner, resolved as in the header: 1 one location, 2 one division, 3 one territory, 0 national. **)
+(** Several owners resolve to the division or territory they all share, else national. **)
+{{$wtgNational = 0 }}
+{{$wtgOwnerLevel = 0 }}
+{{$wtgHasOwnerDivision = 0 }}
+{{$wtgHasOwnerTerritory = 0 }}
+{{$wtgUseDivision = 0 }}
+{{$wtgUseTerritory = 0 }}
+{{$wtgHasLocation = 0 }}
+{{$wtgHasDivision = 0 }}
+{{$wtgHasTerritory = 0 }}
+{{$wtgMultiLocation = 0 }}
+{{$wtgMultiDivision = 0 }}
+{{$wtgMultiTerritory = 0 }}
+{{$wtgHasOnce = 0 }}
+{{$wtgHasMonthly = 0 }}
+{{$wtgHomeOnce = {homepage.first().classy_url} }}
+{{$wtgHomeMonthly = {homepage.first().classy_url_mobile} }}
+{{if {this.national} == 1 }}{{$wtgNational = 1 }}{{/if}}
+
+{{if {$wtgNational} == 0 }}
+  {{if {this.locations} }}
+    {{each locations as wtgLoc WHERE find_in_set(z.zuid, '{this.locations}') }}
+      {{$wtgLocHasDiv = 0 }}
+      {{$wtgLocHasTer = 0 }}
+      {{if {wtgLoc.division} }}{{$wtgLocDiv = {wtgLoc.division} }}{{$wtgLocHasDiv = 1 }}{{/if}}
+      {{if {wtgLoc.territory} }}{{$wtgLocTer = {wtgLoc.territory} }}{{$wtgLocHasTer = 1 }}{{/if}}
+      (** A location without a territory takes its division's. **)
+      {{if {$wtgLocHasTer} == 0 }}{{if {$wtgLocHasDiv} == 1 }}
+        {{each divisions as wtgLocDivision WHERE z.zuid = '{$wtgLocDiv}' LIMIT 1 }}
+          {{if {wtgLocDivision.territory} }}{{$wtgLocTer = {wtgLocDivision.territory} }}{{$wtgLocHasTer = 1 }}{{/if}}
+        {{/each}}
+      {{/if}}{{/if}}
+      {{if {$wtgHasLocation} == 1 }}
+        {{$wtgMultiLocation = 1 }}
+        {{if {$wtgMultiDivision} == 0 }}
+          {{$wtgSame = 0 }}
+          {{if {$wtgLocHasDiv} == 1 }}{{if {$wtgLocDiv} == {$wtgDivZUID} }}{{$wtgSame = 1 }}{{/if}}{{/if}}
+          {{if {$wtgSame} == 0 }}{{$wtgMultiDivision = 1 }}{{/if}}
+        {{/if}}
+        {{if {$wtgMultiTerritory} == 0 }}
+          {{$wtgSame = 0 }}
+          {{if {$wtgLocHasTer} == 1 }}{{if {$wtgLocTer} == {$wtgTerZUID} }}{{$wtgSame = 1 }}{{/if}}{{/if}}
+          {{if {$wtgSame} == 0 }}{{$wtgMultiTerritory = 1 }}{{/if}}
+        {{/if}}
+      {{else}}
+        {{$wtgHasLocation = 1 }}
+        {{$wtgLocZUID = {wtgLoc.zuid} }}
+        {{if {$wtgLocHasDiv} == 1 }}{{$wtgDivZUID = {$wtgLocDiv} }}{{$wtgHasOwnerDivision = 1 }}{{else}}{{$wtgMultiDivision = 1 }}{{/if}}
+        {{if {$wtgLocHasTer} == 1 }}{{$wtgTerZUID = {$wtgLocTer} }}{{$wtgHasOwnerTerritory = 1 }}{{else}}{{$wtgMultiTerritory = 1 }}{{/if}}
+      {{/if}}
+    {{/each}}
+  {{/if}}
+
+  {{if {$wtgHasLocation} == 0 }}{{if {this.divisions} }}
+    {{each divisions as wtgDiv WHERE find_in_set(z.zuid, '{this.divisions}') }}
+      {{$wtgDivHasTer = 0 }}
+      {{if {wtgDiv.territory} }}{{$wtgDivTer = {wtgDiv.territory} }}{{$wtgDivHasTer = 1 }}{{/if}}
+      {{if {$wtgHasDivision} == 1 }}
+        {{$wtgMultiDivision = 1 }}
+        {{if {$wtgMultiTerritory} == 0 }}
+          {{$wtgSame = 0 }}
+          {{if {$wtgDivHasTer} == 1 }}{{if {$wtgDivTer} == {$wtgTerZUID} }}{{$wtgSame = 1 }}{{/if}}{{/if}}
+          {{if {$wtgSame} == 0 }}{{$wtgMultiTerritory = 1 }}{{/if}}
+        {{/if}}
+      {{else}}
+        {{$wtgHasDivision = 1 }}
+        {{$wtgDivZUID = {wtgDiv.zuid} }}
+        {{$wtgHasOwnerDivision = 1 }}
+        {{if {$wtgDivHasTer} == 1 }}{{$wtgTerZUID = {$wtgDivTer} }}{{$wtgHasOwnerTerritory = 1 }}{{else}}{{$wtgMultiTerritory = 1 }}{{/if}}
+      {{/if}}
+    {{/each}}
+  {{/if}}{{/if}}
+
+  {{if {$wtgHasLocation} == 0 }}{{if {$wtgHasDivision} == 0 }}{{if {this.territories} }}
+    {{each territories as wtgTer WHERE find_in_set(z.zuid, '{this.territories}') }}
+      {{if {$wtgHasTerritory} == 1 }}
+        {{$wtgMultiTerritory = 1 }}
+      {{else}}
+        {{$wtgHasTerritory = 1 }}
+        {{$wtgTerZUID = {wtgTer.zuid} }}
+        {{$wtgHasOwnerTerritory = 1 }}
+      {{/if}}
+    {{/each}}
+  {{/if}}{{/if}}{{/if}}
+
+  {{if {$wtgHasLocation} == 1 }}
+    {{if {$wtgMultiLocation} == 0 }}
+      {{$wtgOwnerLevel = 1 }}
+    {{else-if {$wtgMultiDivision} == 0 }}
+      {{$wtgOwnerLevel = 2 }}
+    {{else-if {$wtgMultiTerritory} == 0 }}
+      {{$wtgOwnerLevel = 3 }}
+    {{/if}}
+  {{else-if {$wtgHasDivision} == 1 }}
+    {{if {$wtgMultiDivision} == 0 }}
+      {{$wtgOwnerLevel = 2 }}
+    {{else-if {$wtgMultiTerritory} == 0 }}
+      {{$wtgOwnerLevel = 3 }}
+    {{/if}}
+  {{else-if {$wtgHasTerritory} == 1 }}
+    {{if {$wtgMultiTerritory} == 0 }}
+      {{$wtgOwnerLevel = 3 }}
+    {{/if}}
+  {{/if}}
+
+  (** Fill gaps: the division's own territory, then the page's division and territory lists. **)
+  {{if {$wtgOwnerLevel} == 2 }}
+    {{each divisions as wtgOwnerDiv WHERE z.zuid = '{$wtgDivZUID}' LIMIT 1 }}
+      {{if {wtgOwnerDiv.territory} }}{{$wtgTerZUID = {wtgOwnerDiv.territory} }}{{$wtgHasOwnerTerritory = 1 }}{{/if}}
+    {{/each}}
+  {{/if}}
+  {{if {$wtgOwnerLevel} == 1 }}{{if {$wtgHasOwnerDivision} == 0 }}{{if {this.divisions} }}
+    {{each divisions as wtgOwnerDiv WHERE find_in_set(z.zuid, '{this.divisions}') LIMIT 1 }}
+      {{$wtgDivZUID = {wtgOwnerDiv.zuid} }}
+      {{$wtgHasOwnerDivision = 1 }}
+    {{/each}}
+  {{/if}}{{/if}}{{/if}}
+  {{if {$wtgOwnerLevel} == 1 }}{{$wtgUseDivision = {$wtgHasOwnerDivision} }}{{/if}}
+  {{if {$wtgOwnerLevel} == 2 }}{{$wtgUseDivision = 1 }}{{/if}}
+  {{if {$wtgUseDivision} == 1 }}{{if {$wtgHasOwnerTerritory} == 0 }}
+    {{each divisions as wtgOwnerDiv WHERE z.zuid = '{$wtgDivZUID}' LIMIT 1 }}
+      {{if {wtgOwnerDiv.territory} }}{{$wtgTerZUID = {wtgOwnerDiv.territory} }}{{$wtgHasOwnerTerritory = 1 }}{{/if}}
+    {{/each}}
+  {{/if}}{{/if}}
+  {{if {$wtgOwnerLevel} == 1 }}{{if {$wtgHasOwnerTerritory} == 0 }}{{if {this.territories} }}
+    {{each territories as wtgOwnerTer WHERE find_in_set(z.zuid, '{this.territories}') LIMIT 1 }}
+      {{$wtgTerZUID = {wtgOwnerTer.zuid} }}
+      {{$wtgHasOwnerTerritory = 1 }}
+    {{/each}}
+  {{/if}}{{/if}}{{/if}}
+  {{if {$wtgOwnerLevel} == 2 }}{{if {$wtgHasOwnerTerritory} == 0 }}{{if {this.territories} }}
+    {{each territories as wtgOwnerTer WHERE find_in_set(z.zuid, '{this.territories}') LIMIT 1 }}
+      {{$wtgTerZUID = {wtgOwnerTer.zuid} }}
+      {{$wtgHasOwnerTerritory = 1 }}
+    {{/each}}
+  {{/if}}{{/if}}{{/if}}
+  {{if {$wtgOwnerLevel} != 0 }}{{$wtgUseTerritory = {$wtgHasOwnerTerritory} }}{{/if}}
+
+  (** Same order as the header Donate: territory, then division and location pairs only when both URLs are set. **)
+  {{if {$wtgUseTerritory} == 1 }}
+    {{each territories as wtgTerPair WHERE z.zuid = '{$wtgTerZUID}' LIMIT 1 }}
+      {{if {wtgTerPair.classy_url} }}{{$wtgOnce = {wtgTerPair.classy_url} }}{{$wtgHasOnce = 1 }}{{/if}}
+      {{if {wtgTerPair.classy_url_mobile} }}{{$wtgMonthly = {wtgTerPair.classy_url_mobile} }}{{$wtgHasMonthly = 1 }}{{/if}}
+    {{/each}}
+  {{/if}}
+  {{if {$wtgUseDivision} == 1 }}
+    {{each divisions as wtgDivPair WHERE z.zuid = '{$wtgDivZUID}' LIMIT 1 }}
+      {{if {wtgDivPair.classy_url} }}{{if {wtgDivPair.classy_url_mobile} }}
+        {{$wtgOnce = {wtgDivPair.classy_url} }}{{$wtgHasOnce = 1 }}
+        {{$wtgMonthly = {wtgDivPair.classy_url_mobile} }}{{$wtgHasMonthly = 1 }}
+      {{/if}}{{/if}}
+    {{/each}}
+  {{/if}}
+  {{if {$wtgOwnerLevel} == 1 }}
+    {{each locations as wtgLocPair WHERE z.zuid = '{$wtgLocZUID}' LIMIT 1 }}
+      {{if {wtgLocPair.classy_url} }}{{if {wtgLocPair.classy_url_mobile} }}
+        {{$wtgOnce = {wtgLocPair.classy_url} }}{{$wtgHasOnce = 1 }}
+        {{$wtgMonthly = {wtgLocPair.classy_url_mobile} }}{{$wtgHasMonthly = 1 }}
+      {{/if}}{{/if}}
+    {{/each}}
+  {{/if}}
+{{/if}}
+
+<div id="wtg-page" class="position-relative bg-light rounded-5 mb-16 py-8 px-md-12 px-sm-8 row mx-0">
+  <div class="px-md-12 px-sm-0 services-body content-analytics">
+    <div class="wtgGrid">
+      <p class="text-center">We at The Salvation Army are grateful for millions of volunteers, partners, and donors who support our vital work every day. If you would like to help, we offer many different ways in which you can make a big impact on your own neighbors in need.</p>
+    </div>
+
+    <div id="filter" class="text-center">
+      <a href="#" data-filter="*" class="btn btn-primary btnSelect mb-2 active" role="button" aria-pressed="true">All</a>
+      <a href="#" data-filter="money" class="btn btn-primary btnSelect mb-2" role="button" aria-pressed="false">Money</a>
+      <a href="#" data-filter="goods" class="btn btn-primary btnSelect mb-2" role="button" aria-pressed="false">Goods</a>
+      <a href="#" data-filter="time" class="btn btn-primary btnSelect mb-2" role="button" aria-pressed="false">Your Time</a>
+      <a href="#" data-filter="assets" class="btn btn-primary btnSelect mb-2" role="button" aria-pressed="false">Assets</a>
+      <a href="#" data-filter="other" class="btn btn-primary btnSelect mb-2" role="button" aria-pressed="false">Other</a>
+    </div>
+
+    <div id="container">
+      (** Donate Money is found by title; its buttons come from the Classy chain above, not its CTA fields. **)
+      {{$wtgDonateZUID = 0 }}
+      {{each way_to_give_cards as wtgDonate WHERE (divisions = "" OR divisions IS NULL) AND LOWER(TRIM(title)) = 'donate money' LIMIT 1 }}{{$wtgDonateZUID = {wtgDonate.zuid} }}{{/each}}
+
+      {{each way_to_give_cards as wtgCard WHERE (divisions = "" OR divisions IS NULL) SORT BY wtgCard.sort ASC }}
+      <div class="filter-item {{if {wtgCard.category} == 'Money' }}money{{else-if {wtgCard.category} == 'Goods' }}goods{{else-if {wtgCard.category} == 'Your Time' }}time{{else-if {wtgCard.category} == 'Assets' }}assets{{else-if {wtgCard.category} == 'Other' }}other{{/if}}">
+        <span class="material-symbols-outlined jaIcon">{{wtgCard.icon_name}}</span>
+        <h6>{{wtgCard.title}}</h6>
+        <p>{{wtgCard.description}}</p>
+        {{if {wtgCard.zuid} == {$wtgDonateZUID} }}
+        <a class="btn btn-primary jabtnmg" href="{{if {$wtgHasOnce} == 1 }}{{$wtgOnce}}{{else}}{{$wtgHomeOnce}}{{/if}}">Give Once</a>
+        <a class="btn btn-primary jabtnmg" href="{{if {$wtgHasMonthly} == 1 }}{{$wtgMonthly}}{{else}}{{$wtgHomeMonthly}}{{/if}}">Give Monthly</a>
+        {{else}}
+          (** A division row with the same title replaces only this card's button text and link. **)
+          {{$wtgOverride = 0 }}
+          {{if {$wtgUseDivision} == 1 }}
+            {{$wtgTitleKey = {wtgCard.title.escapeForJs()} }}
+            {{each way_to_give_cards as wtgOv WHERE divisions = '{$wtgDivZUID}' AND title = '{$wtgTitleKey}' LIMIT 1 }}
+              {{if {wtgOv.e_cta_button_text} }}{{if {wtgOv.e_cta_button_link} }}{{$wtgOverride = 1 }}
+        <a class="btn btn-primary jabtnmg" href="{{wtgOv.e_cta_button_link}}">{{wtgOv.e_cta_button_text}}</a>
+              {{/if}}{{/if}}
+            {{/each}}
+          {{/if}}
+          {{if {$wtgOverride} == 0 }}{{if {wtgCard.e_cta_button_text} }}{{if {wtgCard.e_cta_button_link} }}
+        <a class="btn btn-primary jabtnmg" href="{{wtgCard.e_cta_button_link}}">{{wtgCard.e_cta_button_text}}</a>
+          {{/if}}{{/if}}{{/if}}
+        {{/if}}
+      </div>
+      {{/each}}
+    </div>
+  </div>
+</div>
+
+<style>
+  #wtg-page #container .filter-item p * {
+    margin: 0;
+    padding: 0;
+  }
+
+  #wtg-page #container .filter-item {
+    transition: none;
+  }
+
+  #wtg-page #container .filter-item.hidden {
+    display: none;
+  }
+
+  #wtg-page #container .filter-item.wtg-in {
+    animation: wtgCardIn .3s ease both;
+  }
+
+  @keyframes wtgCardIn {
+    from { opacity: 0; transform: scale(.96); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #wtg-page #container .filter-item.wtg-in {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  (function () {
+    'use strict';
+
+    var ONE_COL_MQ = window.matchMedia('(max-width: 599px)');
+
+    function init() {
+      var container = document.querySelector('#wtg-page #container');
+      if (!container) return;
+
+      var items = Array.prototype.slice.call(container.querySelectorAll('.filter-item'));
+      var links = Array.prototype.slice.call(document.querySelectorAll('#wtg-page #filter a[data-filter]'));
+      var frame = null;
+      var lastWidth = 0;
+
+      function equalize() {
+        frame = null;
+        items.forEach(function (el) { el.style.height = ''; });
+
+        var cols = ONE_COL_MQ.matches ? 1 : 2;
+        if (cols < 2) return;
+
+        var visible = items.filter(function (el) {
+          return !el.classList.contains('hidden');
+        });
+        var heights = visible.map(function (el) { return el.offsetHeight; });
+
+        for (var i = 0; i < visible.length; i += cols) {
+          var rowMax = Math.max.apply(null, heights.slice(i, i + cols));
+          for (var j = i; j < i + cols && j < visible.length; j++) {
+            visible[j].style.height = Math.ceil(rowMax) + 'px';
+          }
+        }
+      }
+
+      function schedule() {
+        if (frame) return;
+        frame = window.requestAnimationFrame(equalize);
+      }
+
+      links.forEach(function (link) {
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          var filter = link.getAttribute('data-filter');
+
+          links.forEach(function (l) {
+            l.classList.remove('active');
+            l.setAttribute('aria-pressed', 'false');
+          });
+          link.classList.add('active');
+          link.setAttribute('aria-pressed', 'true');
+
+          items.forEach(function (el) {
+            var show = filter === '*' || el.classList.contains(filter);
+            el.classList.toggle('hidden', !show);
+            el.setAttribute('aria-hidden', show ? 'false' : 'true');
+          });
+
+          items.forEach(function (el) { el.classList.remove('wtg-in'); });
+          void container.offsetWidth;
+          items.forEach(function (el) {
+            if (!el.classList.contains('hidden')) el.classList.add('wtg-in');
+          });
+
+          schedule();
+        });
+      });
+
+      if ('ResizeObserver' in window) {
+        new ResizeObserver(function (entries) {
+          var w = Math.round(entries[0].contentRect.width);
+          if (w !== lastWidth) {
+            lastWidth = w;
+            schedule();
+          }
+        }).observe(container);
+      } else {
+        window.addEventListener('resize', schedule);
+      }
+
+      if (ONE_COL_MQ.addEventListener) {
+        ONE_COL_MQ.addEventListener('change', schedule);
+      } else if (ONE_COL_MQ.addListener) {
+        ONE_COL_MQ.addListener(schedule);
+      }
+
+      window.addEventListener('load', schedule);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(schedule);
+      }
+      container.querySelectorAll('img').forEach(function (img) {
+        if (!img.complete) img.addEventListener('load', schedule, { once: true });
+      });
+
+      schedule();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
+</script>
