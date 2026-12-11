@@ -89,7 +89,7 @@
         <div
           class="px-6 py-8 position-absolute top-0 left-0 w-100 h-100 d-inline-flex flex-column align-items-start justify-content-between z-3 d-sm-none d-md-flex"
         >
-          <div class="article__pill-container z-20">
+          <div class="article__pill-container z-20 d-none">
             <div
               class="article__pill d-inline-flex align-items-center badge bg-white text-danger rounded-5 px-4 py-2 mb-3"
             >
@@ -667,9 +667,6 @@ const handleCategoryClick = (button) => {
 <style>
   .news-swiper {
     height: auto;
-  }
-  .author-date {
-    font-family: 'AJensonPro', sans-serif;
   }
 </style>
 
