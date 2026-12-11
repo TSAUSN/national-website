@@ -11,7 +11,6 @@
 {{$leadership = {request.queryParam(leadership_landing_page)} }}
 {{$services = {request.queryParam(services)} }}
 {{$volunteerPages = {request.queryParam(volunteer_pages)} }}
-{{$waysToGive = {request.queryParam(ways_to_give)} }}
 {{$page = 1}}
 {{$perPage = 50}}
 {{$pageStride = 50}}
@@ -130,29 +129,6 @@
 
                 "publish_status": "{{if {isPublished({ip.zuid})} }}publish{{else}}unpublish{{/if}}",
                 "url": "https://{{instance.domain}}{{truepath({ip.zuid})}}"
-            }
-        {{/each}}
-    {{/if}}
-
-    {{if {$waysToGive} }}
-        {{each ways_to_give as wtg WHERE find_in_set('{$zuid}', territories) LIMIT {$offset}, {$perPage} }}
-            {{if {$isFirst} == 0}},{{/if}}
-            {{$isFirst = 0}}
-            {{$wtgHasTerList = 0 }}{{if {wtg.territories} }}{{$wtgTerList = {wtg.territories} }}{{$wtgHasTerList = 1 }}{{/if}}
-            {{$wtgHasDivList = 0 }}{{if {wtg.divisions} }}{{$wtgDivList = {wtg.divisions} }}{{$wtgHasDivList = 1 }}{{/if}}
-            {{$wtgHasLocList = 0 }}{{if {wtg.locations} }}{{$wtgLocList = {wtg.locations} }}{{$wtgHasLocList = 1 }}{{/if}}
-            {
-                "model": "Ways to Give",
-                "model_zuid": "{{wtg.set_zuid}}",
-                "zuid": "{{wtg.zuid}}",
-                "title": "{{wtg.title.escapeForJs() }}",
-                "territory": {{if {$wtgHasTerList} == 1 }} "{{$wtgNameSep = 0 }}{{each territories as wtgTerName WHERE find_in_set(z.zuid, '{$wtgTerList}') }}{{if {$wtgNameSep} == 1 }} | {{/if}}{{$wtgNameSep = 1 }}{{wtgTerName.name.escapeForJs()}}{{/each}}" {{else}} null {{/if}},
-                "division":  {{if {$wtgHasDivList} == 1 }} "{{$wtgNameSep = 0 }}{{each divisions as wtgDivName WHERE find_in_set(z.zuid, '{$wtgDivList}') }}{{if {$wtgNameSep} == 1 }} | {{/if}}{{$wtgNameSep = 1 }}{{wtgDivName.name.escapeForJs()}}{{/each}}" {{else}} null {{/if}},
-                "location":  {{if {$wtgHasLocList} == 1 }} "{{$wtgNameSep = 0 }}{{each locations as wtgLocName WHERE find_in_set(z.zuid, '{$wtgLocList}') }}{{if {$wtgNameSep} == 1 }} | {{/if}}{{$wtgNameSep = 1 }}{{wtgLocName.name.escapeForJs()}}{{/each}}" {{else}} null {{/if}},
-                "path_part": "{{truepath({wtg.zuid})}}",
-
-                "publish_status": "{{if {isPublished({wtg.zuid})} }}publish{{else}}unpublish{{/if}}",
-                "url": "https://{{instance.domain}}{{truepath({wtg.zuid})}}"
             }
         {{/each}}
     {{/if}}
@@ -397,29 +373,6 @@
         {{/each}}
     {{/if}}
 
-    {{if {$waysToGive} }}
-        {{each ways_to_give as wtg WHERE find_in_set('{$zuidD}', divisions) LIMIT {$offset}, {$perPage} }}
-            {{if {$isFirst} == 0}},{{/if}}
-            {{$isFirst = 0}}
-            {{$wtgHasTerList = 0 }}{{if {wtg.territories} }}{{$wtgTerList = {wtg.territories} }}{{$wtgHasTerList = 1 }}{{/if}}
-            {{$wtgHasDivList = 0 }}{{if {wtg.divisions} }}{{$wtgDivList = {wtg.divisions} }}{{$wtgHasDivList = 1 }}{{/if}}
-            {{$wtgHasLocList = 0 }}{{if {wtg.locations} }}{{$wtgLocList = {wtg.locations} }}{{$wtgHasLocList = 1 }}{{/if}}
-            {
-                "model": "Ways to Give",
-                "model_zuid": "{{wtg.set_zuid}}",
-                "zuid": "{{wtg.zuid}}",
-                "title": "{{wtg.title.escapeForJs() }}",
-                "territory": {{if {$wtgHasTerList} == 1 }} "{{$wtgNameSep = 0 }}{{each territories as wtgTerName WHERE find_in_set(z.zuid, '{$wtgTerList}') }}{{if {$wtgNameSep} == 1 }} | {{/if}}{{$wtgNameSep = 1 }}{{wtgTerName.name.escapeForJs()}}{{/each}}" {{else}} null {{/if}},
-                "division":  {{if {$wtgHasDivList} == 1 }} "{{$wtgNameSep = 0 }}{{each divisions as wtgDivName WHERE find_in_set(z.zuid, '{$wtgDivList}') }}{{if {$wtgNameSep} == 1 }} | {{/if}}{{$wtgNameSep = 1 }}{{wtgDivName.name.escapeForJs()}}{{/each}}" {{else}} null {{/if}},
-                "location":  {{if {$wtgHasLocList} == 1 }} "{{$wtgNameSep = 0 }}{{each locations as wtgLocName WHERE find_in_set(z.zuid, '{$wtgLocList}') }}{{if {$wtgNameSep} == 1 }} | {{/if}}{{$wtgNameSep = 1 }}{{wtgLocName.name.escapeForJs()}}{{/each}}" {{else}} null {{/if}},
-                "path_part": "{{truepath({wtg.zuid})}}",
-
-                "publish_status": "{{if {isPublished({wtg.zuid})} }}publish{{else}}unpublish{{/if}}",
-                "url": "https://{{instance.domain}}{{truepath({wtg.zuid})}}"
-            }
-        {{/each}}
-    {{/if}}
-
     {{if {$contactUs} }}
         {{each contact_us as con WHERE division = '{$zuidD}' LIMIT {$offset}, {$perPage} }}
             {{$territory = {territories.filter({con.territory}).name.escapeForJs()} }}
@@ -656,29 +609,6 @@
 
                 "publish_status": "{{if {isPublished({ip.zuid})} }}publish{{else}}unpublish{{/if}}",
                 "url": "https://{{instance.domain}}{{truepath({ip.zuid})}}"
-            }
-        {{/each}}
-    {{/if}}
-
-    {{if {$waysToGive} }}
-        {{each ways_to_give as wtg WHERE find_in_set('{$zuidL}', locations) LIMIT {$offset}, {$perPage} }}
-            {{if {$isFirst} == 0}},{{/if}}
-            {{$isFirst = 0}}
-            {{$wtgHasTerList = 0 }}{{if {wtg.territories} }}{{$wtgTerList = {wtg.territories} }}{{$wtgHasTerList = 1 }}{{/if}}
-            {{$wtgHasDivList = 0 }}{{if {wtg.divisions} }}{{$wtgDivList = {wtg.divisions} }}{{$wtgHasDivList = 1 }}{{/if}}
-            {{$wtgHasLocList = 0 }}{{if {wtg.locations} }}{{$wtgLocList = {wtg.locations} }}{{$wtgHasLocList = 1 }}{{/if}}
-            {
-                "model": "Ways to Give",
-                "model_zuid": "{{wtg.set_zuid}}",
-                "zuid": "{{wtg.zuid}}",
-                "title": "{{wtg.title.escapeForJs() }}",
-                "territory": {{if {$wtgHasTerList} == 1 }} "{{$wtgNameSep = 0 }}{{each territories as wtgTerName WHERE find_in_set(z.zuid, '{$wtgTerList}') }}{{if {$wtgNameSep} == 1 }} | {{/if}}{{$wtgNameSep = 1 }}{{wtgTerName.name.escapeForJs()}}{{/each}}" {{else}} null {{/if}},
-                "division":  {{if {$wtgHasDivList} == 1 }} "{{$wtgNameSep = 0 }}{{each divisions as wtgDivName WHERE find_in_set(z.zuid, '{$wtgDivList}') }}{{if {$wtgNameSep} == 1 }} | {{/if}}{{$wtgNameSep = 1 }}{{wtgDivName.name.escapeForJs()}}{{/each}}" {{else}} null {{/if}},
-                "location":  {{if {$wtgHasLocList} == 1 }} "{{$wtgNameSep = 0 }}{{each locations as wtgLocName WHERE find_in_set(z.zuid, '{$wtgLocList}') }}{{if {$wtgNameSep} == 1 }} | {{/if}}{{$wtgNameSep = 1 }}{{wtgLocName.name.escapeForJs()}}{{/each}}" {{else}} null {{/if}},
-                "path_part": "{{truepath({wtg.zuid})}}",
-
-                "publish_status": "{{if {isPublished({wtg.zuid})} }}publish{{else}}unpublish{{/if}}",
-                "url": "https://{{instance.domain}}{{truepath({wtg.zuid})}}"
             }
         {{/each}}
     {{/if}}
