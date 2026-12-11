@@ -39,78 +39,19 @@
     <div class="d-flex flex-sm-column flex-lg-row gap-lg-17 gap-sm-10">
       <div class="w-lg-50 w-sm-100">
         <div class="d-flex justify-content-between gap-10">
-          <div class="w-100">
+          <div
+            class="w-100"
+            id="header-recent-searches"
+            hidden
+          >
             <div class="d-flex align-items-center border-bottom border-dark-50 pb-2">
               <span class="material-symbols-outlined me-3">alarm</span>
               <p class="fs-7">Recent Searches</p>
             </div>
-            <ul class="list-group">
-              <li
-                class="list-group-item border-0"
-                style="width: fit-content"
-              >
-                <a
-                  href="#"
-                  class="d-flex align-items-center text-dark-100 text-decoration-none"
-                  data-search-method-type="recent searches"
-                  onclick="SiteSearchEvent(this,'search')"
-                  ><span>Ways To Give</span>
-                  <span class="material-symbols-outlined ms-2 fs-7">arrow_outward</span></a
-                >
-              </li>
-              <li
-                class="list-group-item border-0"
-                style="width: fit-content"
-              >
-                <a
-                  href="#"
-                  class="d-flex align-items-center text-dark-100 text-decoration-none"
-                  data-search-method-type="recent searches"
-                  onclick="SiteSearchEvent(this,'search')"
-                  ><span>About Us</span>
-                  <span class="material-symbols-outlined ms-2 fs-7">arrow_outward</span></a
-                >
-              </li>
-              <li
-                class="list-group-item border-0"
-                style="width: fit-content"
-              >
-                <a
-                  href="#"
-                  data-search-method-type="recent searches"
-                  onclick="SiteSearchEvent(this,'search')"
-                  class="d-flex align-items-center text-dark-100 text-decoration-none"
-                  ><span>Help Near Me</span>
-                  <span class="material-symbols-outlined ms-2 fs-7">arrow_outward</span></a
-                >
-              </li>
-              <li
-                class="list-group-item border-0"
-                style="width: fit-content"
-              >
-                <a
-                  href="#"
-                  data-search-method-type="recent searches"
-                  onclick="SiteSearchEvent(this,'search')"
-                  class="d-flex align-items-center text-dark-100 text-decoration-none"
-                  ><span>Dallas Salvation Army</span>
-                  <span class="material-symbols-outlined ms-2 fs-7">arrow_outward</span></a
-                >
-              </li>
-              <li
-                class="list-group-item border-0"
-                style="width: fit-content"
-              >
-                <a
-                  href="#"
-                  data-search-method-type="recent searches"
-                  onclick="SiteSearchEvent(this,'search')"
-                  class="d-flex align-items-center text-dark-100 text-decoration-none"
-                  ><span>Summer Camps</span>
-                  <span class="material-symbols-outlined ms-2 fs-7">arrow_outward</span></a
-                >
-              </li>
-            </ul>
+            <ul
+              class="list-group"
+              id="header-recent-searches-list"
+            ></ul>
           </div>
           <div class="w-100 d-sm-none d-lg-block">
             <div class="d-flex align-items-center border-bottom border-dark-50 pb-2">
@@ -363,6 +304,84 @@
   const onSubmit = () => {
     utag.link(searchData);
   };
+
+  (() => {
+    const STORAGE_KEY = 'headerSearch:recent';
+    const MAX_TERMS = 5;
+    const recentSection = document.getElementById('header-recent-searches');
+    const recentList = document.getElementById('header-recent-searches-list');
+
+    // Newest first; blanks and case-insensitive repeats are dropped.
+    const normalize = (terms) => {
+      const seen = new Set();
+      const result = [];
+      for (const raw of terms) {
+        if (typeof raw !== 'string') continue;
+        const term = raw.trim();
+        const key = term.toLowerCase();
+        if (!term || seen.has(key)) continue;
+        seen.add(key);
+        result.push(term);
+        if (result.length === MAX_TERMS) break;
+      }
+      return result;
+    };
+
+    // Storage can be blocked or hold bad data; either way there is no history.
+    const readTerms = () => {
+      try {
+        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        return Array.isArray(stored) ? normalize(stored) : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const saveTerm = (term) => {
+      const terms = normalize([term, ...readTerms()]);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(terms));
+      } catch {}
+      return terms;
+    };
+
+    const createItem = (term) => {
+      const item = document.createElement('li');
+      item.className = 'list-group-item border-0';
+      item.style.width = 'fit-content';
+
+      const link = document.createElement('a');
+      link.href = '#';
+      link.className = 'd-flex align-items-center text-dark-100 text-decoration-none';
+      link.setAttribute('data-search-method-type', 'recent searches');
+      link.addEventListener('click', () => {
+        if (typeof SiteSearchEvent === 'function') SiteSearchEvent(link, 'search');
+      });
+
+      const label = document.createElement('span');
+      label.textContent = term;
+      const icon = document.createElement('span');
+      icon.className = 'material-symbols-outlined ms-2 fs-7';
+      icon.textContent = 'arrow_outward';
+
+      link.append(label, ' ', icon);
+      item.append(link);
+      return item;
+    };
+
+    const renderTerms = (terms) => {
+      if (!recentSection || !recentList) return;
+      recentList.replaceChildren(...terms.map(createItem));
+      recentSection.hidden = terms.length === 0;
+    };
+
+    siteSearchForm.addEventListener('submit', () => {
+      const term = siteSearchInput.value.trim();
+      if (term) renderTerms(saveTerm(term));
+    });
+
+    renderTerms(readTerms());
+  })();
 
   const headerSwiper = new Swiper('.header-swiper', {
     slidesPerView: 1,
