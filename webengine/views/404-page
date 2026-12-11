@@ -205,15 +205,6 @@
       });
     });
   });
-
-  function updateViewContentLink() {
-    let data = {{ this.toJSON() }};
-    let contentZuid = data.meta.zuid;
-    let modelZuid = data.meta.model.zuid;
-    let contentURL = 'https://{{ instance.zuid }}.manager.zesty.io/content/' +  modelZuid + "/" + contentZuid;
-    document.querySelector("#view-content-button").href = contentURL;
-  }
-  updateViewContentLink();
 </script>
 
 <div>
