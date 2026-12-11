@@ -1,8 +1,4 @@
-{{$redirectOveride = true}}
-{{if {request.queryParam(redirect)} }}
-   {{$redirectOveride = {request.queryParam(redirect)}  }}
-{{/if}}
-{{if {this.redirect_url} && {$redirectOveride} === true }}
+{{if {this.redirect_url} && {request.queryParam(redirect)} != 'false' }}
    {{ response.redirect301({this.redirect_url}) }}
 {{else}}
 
