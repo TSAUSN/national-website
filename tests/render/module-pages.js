@@ -12,12 +12,10 @@ module.exports = [
   {
     path: '/walmart-angel-tree/',
     modules: [
-      { module: 'angel-tree-wy', selector: '.angel-tree-wy-container:has(~ .angel-tree-wy-container)' },
-      { module: 'angel-tree-wy-2', selector: '.angel-tree-wy-container ~ .angel-tree-wy-container' },
-      { module: 'hero-full-angel-tree', selector: 'div.featured-article:not([id]) > img#hero-full-image:not([srcset])' }
-      // map-angel-tree is disabled for the campaign close. Restore this entry
-      // ({ module: 'map-angel-tree', selector: '#ATonline:has(#angel-tree-type-toggle)' })
-      // together with the include at webengine/views/angel_tree_campaign:3 when the campaign reopens.
+      { module: 'angel-tree-wy', selector: '.angel-tree-wy-container:has(~ #ATonline)' },
+      { module: 'angel-tree-wy-2', selector: '#ATonline ~ .angel-tree-wy-container' },
+      { module: 'hero-full-angel-tree', selector: 'div.featured-article:not([id]) > img#hero-full-image:not([srcset])' },
+      { module: 'map-angel-tree', selector: '#ATonline:has(#angel-tree-type-toggle)' }
     ]
   },
   {
