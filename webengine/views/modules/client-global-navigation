@@ -47,7 +47,6 @@
 {{$leadershipLandingPageModelZUID = 6-cee4dda7e4-0md6ts}}
 {{$volunteerPageModelZUID = 6-8489c3a590-kn21jh}}
 {{$informationalPageModelZUID = 6-c2b7f2a9ad-k4frxv}}
-{{$waysToGiveModelZUID = 6-b4f2a1b9fb-mbm1pq}}
 {{$eventsModelZUID = 6-a2dbc1a6e2-x4pzmx}}
 {{$storiesModelZUID = 6-80c7e29486-k0pq6s}}
 {{$locationFinderModelZUID = 6-8e91efbf9b-jqqxjt}}
@@ -125,7 +124,6 @@
 {{$locationTerritory = {locations.filter({this.parent_zuid}).territory} }}
 {{$locationState = {locations.filter({this.parent_zuid}).state} }}
 {{$location_state = {states.filter({$locationState}).name} }}
-{{$locationRedirectURL = {locations.filter({this.zuid}).redirect_url} }}
 {{$location_name = {locations.filter({this.zuid}).name} }}
 {{$location_site_name = {locations.filter({this.zuid}).site_name} }}
 {{$location_propType = {locations.filter({this.parent_zuid}).page_layout} }}
@@ -203,23 +201,20 @@
 {{$citiesTerritoryContactTitle = {territories.filter({$citiesTerritoryZUID}).contact_us_title} }}
 {{$citiesTerritoryContactHeader = {territories.filter({$citiesTerritoryZUID}).contact_us_cta_header} }}
 
-(** Informational page and Ways to Give ownership: location, division and territory each hold one ZUID or a comma-separated list. **)
-(** Division and territory come from the locations, else the page fields, else (informational pages only) the parent informational page. **)
+(** Informational page ownership: location, division and territory each hold one ZUID or a comma-separated list. **)
+(** Division and territory come from the locations, else the page fields, else the parent informational page. **)
 (** Owner level: 1 one location, 2 one division, 3 one territory, 0 national. **)
 (** ZUID variables are only assigned non-empty values; the ipHas and ipUse flags record which are set and needed. **)
-(** Informational pages read location, division and territory; Ways to Give reads locations, divisions and territories. **)
 {{$ipOwnerLevel = 0 }}
 {{$ipHasOwnerLocation = 0 }}
 {{$ipHasOwnerDivision = 0 }}
 {{$ipHasOwnerTerritory = 0 }}
 {{$ipUseDivision = 0 }}
 {{$ipUseTerritory = 0 }}
-{{$ipResolveOwner = 0 }}
-{{$ipHasLocationList = 0 }}
-{{$ipHasDivisionList = 0 }}
-{{$ipHasTerritoryList = 0 }}
 {{if {this.set_zuid} == {$informationalPageModelZUID} }}
-    {{$ipResolveOwner = 1 }}
+    {{$ipHasLocationList = 0 }}
+    {{$ipHasDivisionList = 0 }}
+    {{$ipHasTerritoryList = 0 }}
     {{each informational_pages as ipSelf WHERE z.zuid = '{this.zuid}' LIMIT 1 }}
         {{if {ipSelf.location} }}{{$ipLocationList = {ipSelf.location} }}{{$ipHasLocationList = 1 }}{{/if}}
         {{if {ipSelf.division} }}{{$ipDivisionList = {ipSelf.division} }}{{$ipHasDivisionList = 1 }}{{/if}}
@@ -232,16 +227,6 @@
             {{if {ipParent.territory} }}{{$ipTerritoryList = {ipParent.territory} }}{{$ipHasTerritoryList = 1 }}{{/if}}
         {{/each}}
     {{/if}}{{/if}}{{/if}}
-{{/if}}
-{{if {this.set_zuid} == {$waysToGiveModelZUID} }}
-    {{$ipResolveOwner = 1 }}
-    {{each ways_to_give as wtgSelf WHERE z.zuid = '{this.zuid}' LIMIT 1 }}
-        {{if {wtgSelf.locations} }}{{$ipLocationList = {wtgSelf.locations} }}{{$ipHasLocationList = 1 }}{{/if}}
-        {{if {wtgSelf.divisions} }}{{$ipDivisionList = {wtgSelf.divisions} }}{{$ipHasDivisionList = 1 }}{{/if}}
-        {{if {wtgSelf.territories} }}{{$ipTerritoryList = {wtgSelf.territories} }}{{$ipHasTerritoryList = 1 }}{{/if}}
-    {{/each}}
-{{/if}}
-{{if {$ipResolveOwner} == 1 }}
 
     {{$ipHasLocation = 0 }}
     {{$ipHasDivision = 0 }}
@@ -428,7 +413,6 @@
     leadershipLandingPage: `{{$leadershipLandingPageModelZUID}}`,
     volunteerPage: `{{$volunteerPageModelZUID}}`,
     informationalPage: `{{$informationalPageModelZUID}}`,
-    waysToGive: `{{$waysToGiveModelZUID}}`,
     events: `{{$eventsModelZUID}}`,
     stories: `{{$storiesModelZUID}}`,
     locationFinder: `{{$locationFinderModelZUID}}`,
@@ -484,7 +468,6 @@
     contactUsTitle: `contact_us_title`,
     contactUsHeader: `contact_us_header`,
     dgiohID: `dgioh_id`,
-    shouldRedirect: `should_redirect`,
     lastVisitedZUID: `last_visited_zuid`,
     lastVisitedModel: `last_visited_model`,
     locationZipcode: `location_zipcode`,
@@ -647,7 +630,6 @@
       relationalTerritoryZUID: `{{!this.territory}}`,
       cityZUID: `{{!this.city}}`,
       stateZUID: `{{!this.state}}`,
-      shouldRedirect: `{{!this.should_redirect}}`,
       instanceEnv: `{{instance.env}}`
     };
 
@@ -862,20 +844,6 @@
         break;
 
       case `{{$locationModelZUID}}`: // Locations
-        `{{$redirectURL = {$locationRedirectURL} }}`;
-        const redirectURL = `{{$redirectURL}}`;
-        const shouldRedirect = `{{!this.should_redirect}}`;
-        const instanceEnv = `{{instance.env}}`;
-        if (instanceEnv == `dev`) {
-          if (shouldRedirect == `1` && redirectURL) {
-            window.location.replace(redirectURL);
-          }
-        } else {
-          if (redirectURL) {
-            window.location.replace(redirectURL);
-          }
-        }
-
         cookieManager.set(
           cookieKeys.locationPropertyType,
           `{{locations.filter({this.zuid}).page_layout}}`
@@ -988,21 +956,6 @@
         const hasParentTerritory = serviceParentValidation.territory;
 
         if (serviceLocationZUID) {
-          (`{{$serviceLocationRedirectURL = {locations.filter({!this.location}).redirect_url} }}`);
-          const redirectURL = `{{$serviceLocationRedirectURL}}`;
-          const shouldRedirect = `{{!this.should_redirect}}`;
-          const instanceEnv = `{{instance.env}}`;
-
-          if (instanceEnv == `dev`) {
-            if (shouldRedirect == `1` && redirectURL) {
-              window.location.replace(redirectURL);
-            }
-          } else {
-            if (redirectURL) {
-              window.location.replace(redirectURL);
-            }
-          }
-
           (`{{$serviceLocationDivision = {locations.filter({!this.location}).division} }}`);
           (`{{$serviceLocationTerritory = {locations.filter({!this.location}).territory} }}`);
           const relatedDivisionZUID = serviceDivisionZUID || `{{$serviceLocationDivision}}`;
@@ -1229,21 +1182,6 @@
 
           await setCodeCookie(serviceTerritoryZUID, models.territories);
         } else if (hasParentLocation) {
-          (`{{$redirectURL = {locations.filter({this.parent_zuid}).redirect_url} }}`);
-          const redirectURL = `{{$redirectURL}}`;
-          const shouldRedirect = `{{!this.should_redirect}}`;
-          const instanceEnv = `{{instance.env}}`;
-
-          if (instanceEnv == `dev`) {
-            if (shouldRedirect == `1` && redirectURL) {
-              window.location.replace(redirectURL);
-            }
-          } else {
-            if (redirectURL) {
-              window.location.replace(redirectURL);
-            }
-          }
-
           (`{{$division = {$locationDivision} }}`);
           (`{{$territory = {$locationTerritory} }}`);
           const territoryZUID = `{{$territory}}`;
@@ -1477,21 +1415,6 @@
         const pageHasTerritoryParent = pageParentValidation.territory;
 
         if (location) {
-          (`{{$pageLocationRedirectURL = {locations.filter({!this.location}).redirect_url} }}`);
-          const redirectURL = `{{$pageLocationRedirectURL}}`;
-          const shouldRedirect = `{{!this.should_redirect}}`;
-          const instanceEnv = `{{instance.env}}`;
-
-          if (instanceEnv == `dev`) {
-            if (shouldRedirect == `1` && redirectURL) {
-              window.location.replace(redirectURL);
-            }
-          } else {
-            if (redirectURL) {
-              window.location.replace(redirectURL);
-            }
-          }
-
           (`{{$pageLocationDivision = {locations.filter({!this.location}).division} }}`);
           (`{{$pageLocationTerritory = {locations.filter({!this.location}).territory} }}`);
           const relatedDivisionZUID = division || `{{$pageLocationDivision}}`;
@@ -1731,21 +1654,6 @@
         } else if (pageHasLocationParent) {
           (`{{$propType = {$location_propType} }}`);
 
-          (`{{$redirectURL = {locations.filter({this.parent_zuid}).redirect_url} }}`);
-          const redirectURL = `{{$redirectURL}}`;
-          const shouldRedirect = `{{!this.should_redirect}}`;
-          const instanceEnv = `{{instance.env}}`;
-
-          if (instanceEnv == `dev`) {
-            if (shouldRedirect == `1` && redirectURL) {
-              window.location.replace(redirectURL);
-            }
-          } else {
-            if (redirectURL) {
-              window.location.replace(redirectURL);
-            }
-          }
-
           cookieManager.set(cookieKeys.locationModel, `{{$locationModelZUID}}`);
           cookieManager.set(cookieKeys.locationPropertyType, `{{$propType}}`);
           cookieManager.set(cookieKeys.locationZUID, pageParentZUID);
@@ -1961,18 +1869,34 @@
         }
         break;
 
-      case models.informationalPage: // Informational Page
-      case models.waysToGive: { // Ways to Give
-        // A persisted location sets the context; the page's own ownership applies only when there is none.
-        if (cookieManager.get(cookieKeys.locationZUID)) {
-          break;
-        }
-
+      case models.informationalPage: { // Informational Page
         // Resolved in Parsley so cookies are set before the footer reads them.
         const ipOwnerLevel = `{{$ipOwnerLevel}}`;
         const ipOwnerLocationZUID = `{{if {$ipOwnerLevel} == 1 }}{{$ipOwnerLocationZUID}}{{/if}}`.trim();
         const ipOwnerDivisionZUID = `{{if {$ipUseDivision} == 1 }}{{$ipOwnerDivisionZUID}}{{/if}}`.trim();
         const ipOwnerTerritoryZUID = `{{if {$ipUseTerritory} == 1 }}{{$ipOwnerTerritoryZUID}}{{/if}}`.trim();
+
+        // An owned page always sets its owner's context; an unowned page keeps any persisted location.
+        const hasOwner =
+          (ipOwnerLevel === `1` && hasValidZUIDShape(ipOwnerLocationZUID)) ||
+          (ipOwnerLevel === `2` && hasValidZUIDShape(ipOwnerDivisionZUID)) ||
+          (ipOwnerLevel === `3` && hasValidZUIDShape(ipOwnerTerritoryZUID));
+        if (!hasOwner && cookieManager.get(cookieKeys.locationZUID)) {
+          break;
+        }
+
+        if (
+          hasOwner &&
+          cookieManager.get(cookieKeys.locationZUID) &&
+          cookieManager.get(cookieKeys.locationModel)
+        ) {
+          cookieManager.set(
+            cookieKeys.lastVisitedModel,
+            cookieManager.get(cookieKeys.locationModel)
+          );
+          cookieManager.set(cookieKeys.lastVisitedZUID, cookieManager.get(cookieKeys.locationZUID));
+        }
+
         const ipEmptyOwner = () => ({
           name: ``,
           address: ``,
@@ -2083,6 +2007,7 @@
           cookieManager.set(cookieKeys.locationZUID, ipOwnerDivisionZUID);
           cookieManager.set(cookieKeys.locationHomeURL, ipOwnerDivision.homeURL);
           cookieManager.set(cookieKeys.locationName, ipOwnerDivision.name);
+          cookieManager.set(cookieKeys.divisionZUID, ipOwnerDivisionZUID);
 
           setContactUsCookiesWithNationalFallback(
             [ipOwnerDivision.contactUs, ipOwnerTerritory.contactUs]
@@ -2124,6 +2049,7 @@
           cookieManager.set(cookieKeys.organizationTerritory, ipOwnerTerritory.name);
           cookieManager.set(cookieKeys.organizationLevel, levels.territory);
 
+          cookieManager.delete(cookieKeys.divisionZUID);
           cookieManager.delete(cookieKeys.organizationCorp);
           cookieManager.delete(cookieKeys.organizationDivision);
           cookieManager.delete(cookieKeys.locationPropertyType);

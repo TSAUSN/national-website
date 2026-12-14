@@ -284,21 +284,6 @@
               >
             </div>
           </li>
-          <li>
-            <div class="form-check">
-              <input
-                class="form-check-input model-filter"
-                type="checkbox"
-                value="ways_to_give"
-                id="filterWaysToGive"
-                checked
-              /><label
-                class="form-check-label"
-                for="filterWaysToGive"
-                >Ways to Give</label
-              >
-            </div>
-          </li>
             </ul>
           </div>
         </div>
@@ -595,8 +580,7 @@
     volunteer_pages: {
       label: 'Volunteer Pages',
       endpoint: 'volunteer_pages'
-    },
-    ways_to_give: { label: 'Ways to Give', endpoint: 'ways_to_give' }
+    }
   };
   const MODEL_DATA_CONFIG_BY_LABEL = new Map(
     Object.values(MODEL_DATA_CONFIG).map((config) => [config.label, config])
