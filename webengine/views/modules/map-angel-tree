@@ -11,8 +11,8 @@
         </div>
       </div>
       {{/if}}
-
-      <div class="mb-6">
+<!-- This will be uncommented for the next year -->
+      <!-- <div class="mb-6">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <span class="text-secondary fw-semibold" id="angel-tree-type-label">How would you like to give?</span>
           <button
@@ -59,9 +59,9 @@
             </button>
           </div>
         </div>
-      </div>
+      </div> -->
 
-      <div class="mb-6 d-none" id="angel-tree-search-controls">
+      <!-- <div class="mb-6 d-none" id="angel-tree-search-controls">
         <div class="d-flex gap-2 mb-2">
           <div class="position-relative flex-grow-1">
             <input
@@ -88,18 +88,18 @@
             my_location
           </span> Use my location
         </button>
-      </div>
+      </div> -->
     </div>
-    <div>
+    <!-- <div>
       <div class="d-flex justify-content-between align-items-center mt-6 d-none" id="angel-tree-results-header">
         <span class="fw-bold" id="angel-tree-results-count"></span>
         <span class="text-muted display-3">Nearest first</span>
       </div>
       <div id="angel-tree-result" class="container d-flex flex-column mt-4 overflow-auto mb-2 pt-2 d-none"></div>
-    </div>
+    </div> -->
 
   </div>
-  <div class="col-sm-12 col-lg-7 p-sm-4 p-lg-7">
+  <!-- <div class="col-sm-12 col-lg-7 p-sm-4 p-lg-7">
     <div class="col-12 p-0 order-sm-1 order-lg-2 position-relative">
       <div class="rounded-5 goggle-map"></div>
       <div class="map-loader d-none">
@@ -109,7 +109,7 @@
         <p class="text-muted fw-semibold mb-0 bg-light bg-opacity-75 rounded-3 p-3">Choose how you'd like to give to see locations.</p>
       </div>
     </div>
-  </div>
+  </div> -->
 </div>
 
 <style>
@@ -127,8 +127,8 @@
     pointer-events: none;
   }
 </style>
-
-<script>
+<!-- This will be uncommented for the next year -->
+<!-- <script>
 let map = null;
 let items = [];
 
@@ -1124,4 +1124,4 @@ window.addEventListener('mapReady', (event) => {
     }
   }
 });
-</script>
+</script> -->
