@@ -5,7 +5,13 @@
 >
   <img
     class="w-100 rounded-5 object-fit-cover contact-us-hero-image states__banner"
+    {{if {this.hero_image} }}
+    src="{{ this.hero_image.getImage() }}?width=1400"
+    srcset="{{ this.hero_image.getImage() }}?width=1400 1400w, {{ this.hero_image.getImage() }}?width=2400 2400w"
+    sizes="(min-width: 1200px) 1400px, 100vw"
+    {{else}}
     src="{{ this.hero_image.getImage() }}"
+    {{/if}}
     alt="Featured Article"
     fetchpriority="high"
     decoding="async"
@@ -67,16 +73,13 @@
     let defaultImages = [];
     // populate default images
     {{ each media.{clippings.hero_fallback_image} as media }}
-      defaultImages.push("{{ media.image.getImage() }}");
+      defaultImages.push("{{ media.image.getImage() }}?width=1400");
     {{ end-each }}
     const imageDOM = document.querySelector('.states__banner');
     imageDOM.setAttribute('src', defaultImages[Math.floor(Math.random()*defaultImages.length)])
   }
   {{if !{this.hero_image} }}
     resolveImages();
-  {{else}}
-    const imageDOM = document.querySelector('.states__banner');
-    imageDOM.setAttribute('src', {{this.hero_image.getImage()}})
   {{/if}}
   
 </script>
