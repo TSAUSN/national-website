@@ -1,14 +1,12 @@
 <div class="container mt-4 tags-archive-search">
-    <h2 class="mb-4 fs-4">{{this.name}}</h2>
     <div class="row">
         <div class="col-12">
             <form id="tagsSearchForm">
                 <div class="row g-3">
                     <div class="row g-3 d-flex align-items-center justify-content-between bg-light p-6 rounded-5">
-                        <h2 class="fs-7 text-dark-100 mb-4">Search {{this.name}}</h2>
                         <!-- Search Input -->
                         <div class="col-md-10 mt-0 mb-sm-4">
-                            <label for="searchTags" class="form-label text-dark-100">Search {{this.name}} Tags</label>
+                            <h2 class="fs-7 text-dark-100 mb-4"><label for="searchTags" class="form-label text-dark-100">Search {{this.name}} Tags</label></h2>
                             <div class="input-group">
                                 <div class="input-group-text ps-4 pe-0 rounded-start-2">
                                     <span class="material-symbols-outlined">
