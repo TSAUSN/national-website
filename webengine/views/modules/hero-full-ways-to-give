@@ -14,12 +14,12 @@
   <div
     class="px-6 py-8 position-absolute top-0 left-0 w-100 h-100 d-inline-flex flex-column align-items-start justify-content-center z-3"
   >
-    <div>
+    <div class="w-100 w-lg-75">
       <h1 class="fs-4 mb-3 text-white">
         {{ this.title }}
       </h1>
       {{if {this.subtitle} }}
-      <div class="mb-3 text-white display-1 w-lg-50 w-sm-100">
+      <div class="mb-3 text-white display-1 w-lg-75 w-sm-100">
         {{ this.subtitle }}
       </div>
       {{/if}}
