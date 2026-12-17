@@ -180,7 +180,7 @@
     </div>
 
     <div id="container">
-      (** Donate Money is built in: its buttons use the Classy links above, and the script follows the header's choice. **)
+      (** Donate Money is built in: its buttons use the Classy links above; on a national or unowned page the script follows the header's saved choice. **)
       <div class="filter-item money" data-wtg-donate>
         <span class="material-symbols-outlined jaIcon">payments</span>
         <h6>Donate Money</h6>
@@ -295,9 +295,11 @@
     removeDuplicateDonate();
     sortCards();
 
-    // Follows the header's saved donate choice; otherwise the server-rendered links stay.
+    // An owned page's links are already its owner's, which the header also saves, and this can run before the header does.
+    // A national or unowned page keeps the visitor's saved location, so its buttons follow the header's saved donate links.
     function followHeaderDonate() {
       try {
+        if ('{{$wtgOwnerLevel}}' !== '0') return;
         if (typeof cookieManager === 'undefined' || typeof cookieKeys === 'undefined') return;
         if (!cookieKeys.locationZUID || !cookieManager.get(cookieKeys.locationZUID)) return;
 

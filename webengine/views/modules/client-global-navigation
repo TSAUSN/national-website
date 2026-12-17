@@ -47,6 +47,7 @@
 {{$leadershipLandingPageModelZUID = 6-cee4dda7e4-0md6ts}}
 {{$volunteerPageModelZUID = 6-8489c3a590-kn21jh}}
 {{$informationalPageModelZUID = 6-c2b7f2a9ad-k4frxv}}
+{{$waysToGiveModelZUID = 6-b4f2a1b9fb-mbm1pq}}
 {{$eventsModelZUID = 6-a2dbc1a6e2-x4pzmx}}
 {{$storiesModelZUID = 6-80c7e29486-k0pq6s}}
 {{$locationFinderModelZUID = 6-8e91efbf9b-jqqxjt}}
@@ -201,25 +202,27 @@
 {{$citiesTerritoryContactTitle = {territories.filter({$citiesTerritoryZUID}).contact_us_title} }}
 {{$citiesTerritoryContactHeader = {territories.filter({$citiesTerritoryZUID}).contact_us_cta_header} }}
 
-(** Informational page ownership: location, division and territory each hold one ZUID or a comma-separated list. **)
-(** Division and territory come from the locations, else the page fields, else the parent informational page. **)
+(** Informational page and Ways to Give ownership: location, division and territory each hold one ZUID or a comma-separated list. **)
+(** Division and territory come from the locations, else the page fields, else (informational pages only) the parent informational page. **)
 (** Owner level: 1 one location, 2 one division, 3 one territory, 0 national. **)
 (** ZUID variables are only assigned non-empty values; the ipHas and ipUse flags record which are set and needed. **)
+(** Owner fields are read from this, not by looking the page up by its own ZUID: that lookup misses some published items. **)
+(** Informational pages read location, division and territory; Ways to Give reads locations, divisions and territories, and a national one has no owner. **)
 {{$ipOwnerLevel = 0 }}
 {{$ipHasOwnerLocation = 0 }}
 {{$ipHasOwnerDivision = 0 }}
 {{$ipHasOwnerTerritory = 0 }}
 {{$ipUseDivision = 0 }}
 {{$ipUseTerritory = 0 }}
+{{$ipResolveOwner = 0 }}
+{{$ipHasLocationList = 0 }}
+{{$ipHasDivisionList = 0 }}
+{{$ipHasTerritoryList = 0 }}
 {{if {this.set_zuid} == {$informationalPageModelZUID} }}
-    {{$ipHasLocationList = 0 }}
-    {{$ipHasDivisionList = 0 }}
-    {{$ipHasTerritoryList = 0 }}
-    {{each informational_pages as ipSelf WHERE z.zuid = '{this.zuid}' LIMIT 1 }}
-        {{if {ipSelf.location} }}{{$ipLocationList = {ipSelf.location} }}{{$ipHasLocationList = 1 }}{{/if}}
-        {{if {ipSelf.division} }}{{$ipDivisionList = {ipSelf.division} }}{{$ipHasDivisionList = 1 }}{{/if}}
-        {{if {ipSelf.territory} }}{{$ipTerritoryList = {ipSelf.territory} }}{{$ipHasTerritoryList = 1 }}{{/if}}
-    {{/each}}
+    {{$ipResolveOwner = 1 }}
+    {{if {!this.location} }}{{$ipLocationList = {!this.location} }}{{$ipHasLocationList = 1 }}{{/if}}
+    {{if {!this.division} }}{{$ipDivisionList = {!this.division} }}{{$ipHasDivisionList = 1 }}{{/if}}
+    {{if {!this.territory} }}{{$ipTerritoryList = {!this.territory} }}{{$ipHasTerritoryList = 1 }}{{/if}}
     {{if {$ipHasLocationList} == 0 }}{{if {$ipHasDivisionList} == 0 }}{{if {$ipHasTerritoryList} == 0 }}
         {{each informational_pages as ipParent WHERE z.zuid = '{this.parent_zuid}' LIMIT 1 }}
             {{if {ipParent.location} }}{{$ipLocationList = {ipParent.location} }}{{$ipHasLocationList = 1 }}{{/if}}
@@ -227,6 +230,18 @@
             {{if {ipParent.territory} }}{{$ipTerritoryList = {ipParent.territory} }}{{$ipHasTerritoryList = 1 }}{{/if}}
         {{/each}}
     {{/if}}{{/if}}{{/if}}
+{{/if}}
+{{if {this.set_zuid} == {$waysToGiveModelZUID} }}
+    {{$ipWtgNational = 0 }}
+    {{if {this.national} == 1 }}{{$ipWtgNational = 1 }}{{/if}}
+    {{if {$ipWtgNational} == 0 }}
+        {{$ipResolveOwner = 1 }}
+        {{if {this.locations} }}{{$ipLocationList = {this.locations} }}{{$ipHasLocationList = 1 }}{{/if}}
+        {{if {this.divisions} }}{{$ipDivisionList = {this.divisions} }}{{$ipHasDivisionList = 1 }}{{/if}}
+        {{if {this.territories} }}{{$ipTerritoryList = {this.territories} }}{{$ipHasTerritoryList = 1 }}{{/if}}
+    {{/if}}
+{{/if}}
+{{if {$ipResolveOwner} == 1 }}
 
     {{$ipHasLocation = 0 }}
     {{$ipHasDivision = 0 }}
@@ -413,6 +428,7 @@
     leadershipLandingPage: `{{$leadershipLandingPageModelZUID}}`,
     volunteerPage: `{{$volunteerPageModelZUID}}`,
     informationalPage: `{{$informationalPageModelZUID}}`,
+    waysToGive: `{{$waysToGiveModelZUID}}`,
     events: `{{$eventsModelZUID}}`,
     stories: `{{$storiesModelZUID}}`,
     locationFinder: `{{$locationFinderModelZUID}}`,
@@ -1869,7 +1885,8 @@
         }
         break;
 
-      case models.informationalPage: { // Informational Page
+      case models.informationalPage: // Informational Page
+      case models.waysToGive: { // Ways to Give
         // Resolved in Parsley so cookies are set before the footer reads them.
         const ipOwnerLevel = `{{$ipOwnerLevel}}`;
         const ipOwnerLocationZUID = `{{if {$ipOwnerLevel} == 1 }}{{$ipOwnerLocationZUID}}{{/if}}`.trim();
