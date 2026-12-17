@@ -180,43 +180,55 @@
     </div>
 
     <div id="container">
-      (** Donate Money is found by title; its buttons come from the Classy chain above, not its CTA fields. **)
-      {{$wtgDonateZUID = 0 }}
-      {{each way_to_give_cards as wtgDonate WHERE (divisions = "" OR divisions IS NULL) AND LOWER(TRIM(title)) = 'donate money' LIMIT 1 }}{{$wtgDonateZUID = {wtgDonate.zuid} }}{{/each}}
+      (** Donate Money is built in: its buttons use the Classy links above, and the script follows the header's choice. **)
+      <div class="filter-item money" data-wtg-donate>
+        <span class="material-symbols-outlined jaIcon">payments</span>
+        <h6>Donate Money</h6>
+        <div class="wtg-desc"><p>Your financial donations helps us serve the most vulnerable members of your community. Make a donation today to support our mission. <a href="/ways-to-give/give-by-mail-or-phone/">Give by phone or check</a>.</p></div>
+        <a class="btn btn-primary jabtnmg" data-wtg-donate-once href="{{if {$wtgHasOnce} == 1 }}{{$wtgOnce}}{{else}}{{$wtgHomeOnce}}{{/if}}">Give Once</a>
+        <a class="btn btn-primary jabtnmg" data-wtg-donate-monthly href="{{if {$wtgHasMonthly} == 1 }}{{$wtgMonthly}}{{else}}{{$wtgHomeMonthly}}{{/if}}">Give Monthly</a>
+      </div>
 
-      {{each way_to_give_cards as wtgCard WHERE (divisions = "" OR divisions IS NULL) SORT BY wtgCard.sort ASC }}
-      <div class="filter-item {{if {wtgCard.category} == 'Money' }}money{{else-if {wtgCard.category} == 'Goods' }}goods{{else-if {wtgCard.category} == 'Your Time' }}time{{else-if {wtgCard.category} == 'Assets' }}assets{{else-if {wtgCard.category} == 'Other' }}other{{/if}}">
+      (** This page's cards, or the national page's when it has none besides Donate Money. **)
+      {{$wtgCards = {this.ways_to_give_cards} }}
+      {{$wtgHasCards = 0 }}
+      {{each {this.ways_to_give_cards}.json() as wtgOwnCard }}{{if {wtgOwnCard.title} != 'Donate Money' }}{{$wtgHasCards = 1 }}{{/if}}{{/each}}
+      {{if {$wtgHasCards} == 0 }}
+        {{each ways_to_give as wtgNationalPage WHERE national = 1 LIMIT 1 }}{{$wtgCards = {wtgNationalPage.ways_to_give_cards} }}{{/each}}
+      {{/if}}
+
+      (** .json() loops ignore SORT BY, so the script below orders cards by data-sort. **)
+      (** A repeater "Donate Money" card is skipped here; the script also drops case or spacing variants. **)
+      {{each {$wtgCards}.json() as wtgCard }}
+      {{if {wtgCard.title} != 'Donate Money' }}
+      <div class="filter-item {{if {wtgCard.category} == 'Money' }}money{{else-if {wtgCard.category} == 'Goods' }}goods{{else-if {wtgCard.category} == 'Your Time' }}time{{else-if {wtgCard.category} == 'Assets' }}assets{{else-if {wtgCard.category} == 'Other' }}other{{/if}}" data-sort="{{wtgCard.sort}}">
         <span class="material-symbols-outlined jaIcon">{{wtgCard.icon_name}}</span>
         <h6>{{wtgCard.title}}</h6>
-        <p>{{wtgCard.description}}</p>
-        {{if {wtgCard.zuid} == {$wtgDonateZUID} }}
-        <a class="btn btn-primary jabtnmg" href="{{if {$wtgHasOnce} == 1 }}{{$wtgOnce}}{{else}}{{$wtgHomeOnce}}{{/if}}">Give Once</a>
-        <a class="btn btn-primary jabtnmg" href="{{if {$wtgHasMonthly} == 1 }}{{$wtgMonthly}}{{else}}{{$wtgHomeMonthly}}{{/if}}">Give Monthly</a>
-        {{else}}
-          (** A division row with the same title replaces only this card's button text and link. **)
-          {{$wtgOverride = 0 }}
-          {{if {$wtgUseDivision} == 1 }}
-            {{$wtgTitleKey = {wtgCard.title.escapeForJs()} }}
-            {{each way_to_give_cards as wtgOv WHERE divisions = '{$wtgDivZUID}' AND title = '{$wtgTitleKey}' LIMIT 1 }}
-              {{if {wtgOv.e_cta_button_text} }}{{if {wtgOv.e_cta_button_link} }}{{$wtgOverride = 1 }}
-        <a class="btn btn-primary jabtnmg" href="{{wtgOv.e_cta_button_link}}">{{wtgOv.e_cta_button_text}}</a>
-              {{/if}}{{/if}}
-            {{/each}}
-          {{/if}}
-          {{if {$wtgOverride} == 0 }}{{if {wtgCard.e_cta_button_text} }}{{if {wtgCard.e_cta_button_link} }}
+        <div class="wtg-desc">{{wtgCard.description}}</div>
+        {{if {wtgCard.e_cta_button_text} != '' }}{{if {wtgCard.e_cta_button_link} != '' }}
         <a class="btn btn-primary jabtnmg" href="{{wtgCard.e_cta_button_link}}">{{wtgCard.e_cta_button_text}}</a>
-          {{/if}}{{/if}}{{/if}}
-        {{/if}}
+        {{/if}}{{/if}}
       </div>
+      {{/if}}
       {{/each}}
     </div>
   </div>
 </div>
 
 <style>
-  #wtg-page #container .filter-item p * {
+  /* The shared stylesheet pads every element in a card; keep that off the description's own HTML. */
+  #wtg-page #container .filter-item .wtg-desc * {
     margin: 0;
     padding: 0;
+  }
+
+  #wtg-page #container .filter-item .wtg-desc > * + * {
+    margin-top: .75rem;
+  }
+
+  #wtg-page #container .filter-item .wtg-desc ul,
+  #wtg-page #container .filter-item .wtg-desc ol {
+    padding-left: 1.25rem;
   }
 
   #wtg-page #container .filter-item {
@@ -248,6 +260,56 @@
     'use strict';
 
     var ONE_COL_MQ = window.matchMedia('(max-width: 599px)');
+
+    // The donate card always leads; cards without a numeric sort go last, keeping their stored order.
+    function sortCards() {
+      var container = document.querySelector('#wtg-page #container');
+      if (!container) return;
+
+      var cards = Array.prototype.slice.call(container.querySelectorAll('.filter-item'));
+      var keyed = cards.map(function (el, index) {
+        if (el.hasAttribute('data-wtg-donate')) return { el: el, index: index, value: -Infinity };
+        var raw = (el.getAttribute('data-sort') || '').trim();
+        var value = raw === '' ? NaN : Number(raw);
+        return { el: el, index: index, value: isFinite(value) ? value : Infinity };
+      });
+
+      keyed.sort(function (a, b) {
+        if (a.value !== b.value) return a.value < b.value ? -1 : 1;
+        return a.index - b.index;
+      });
+
+      keyed.forEach(function (k) { container.appendChild(k.el); });
+    }
+
+    // Donate Money is built in, so drop any repeater copy of it.
+    function removeDuplicateDonate() {
+      var cards = document.querySelectorAll('#wtg-page #container .filter-item:not([data-wtg-donate])');
+      Array.prototype.forEach.call(cards, function (el) {
+        var heading = el.querySelector('h6');
+        var title = heading ? heading.textContent.replace(/\s+/g, ' ').trim().toLowerCase() : '';
+        if (title === 'donate money') el.parentNode.removeChild(el);
+      });
+    }
+
+    removeDuplicateDonate();
+    sortCards();
+
+    // Follows the header's saved donate choice; otherwise the server-rendered links stay.
+    function followHeaderDonate() {
+      try {
+        if (typeof cookieManager === 'undefined' || typeof cookieKeys === 'undefined') return;
+        if (!cookieKeys.locationZUID || !cookieManager.get(cookieKeys.locationZUID)) return;
+
+        [['data-wtg-donate-once', 'donateOnceURL'], ['data-wtg-donate-monthly', 'donateMonthlyURL']].forEach(function (pair) {
+          var button = document.querySelector('#wtg-page [' + pair[0] + ']');
+          if (!button || !cookieKeys[pair[1]]) return;
+
+          var url = String(cookieManager.get(cookieKeys[pair[1]]) || '').trim();
+          if (/^https?:\/\//i.test(url)) button.href = url;
+        });
+      } catch (e) {}
+    }
 
     function init() {
       var container = document.querySelector('#wtg-page #container');
@@ -342,8 +404,10 @@
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', init);
+      document.addEventListener('DOMContentLoaded', followHeaderDonate);
     } else {
       init();
+      followHeaderDonate();
     }
   })();
 </script>
