@@ -172,6 +172,66 @@
     </div>
   </div>
 </div>
+(** Hero slides come from the first non-empty hero_sliders repeater: the page's own, then its division's, its territory's, then the homepage's. **)
+(** Image map: media ZUID to URL, looked up only for values starting 3-; rows holding a URL use it as is. **)
+(** Rows are printed with htmlentities() so a closing script tag in a row can't end the element; getHeroSliders() decodes them. **)
+{{$heroLevel = 0 }}
+{{$heroDivisionZUID = }}
+{{$heroTerritoryZUID = }}
+{{if {this.set_zuid} == '6-b4c9aba69c-h2nqvm' }}
+  {{$heroDivisionZUID = {!this.division} }}
+  {{$heroTerritoryZUID = {!this.territory} }}
+{{else-if {this.set_zuid} == '6-acb19a94bd-4q8ftj' }}
+  {{$heroTerritoryZUID = {!this.territory} }}
+{{/if}}
+<script type="application/json" id="hero-slider-images">{
+{{each {this.hero_sliders}.json() as heroSlide }}
+  {{$heroLevel = 1 }}
+  {{$heroImagePrefix = {heroSlide.image.substr(0,2)} }}
+  {{if {$heroImagePrefix} == '3-' }}{{each media.{heroSlide.image} as heroMedia }}"{{heroSlide.image}}": "{{heroMedia.image.getImage()}}",{{/each}}{{/if}}
+{{/each}}
+{{if {$heroLevel} == 0 }}{{if {$heroDivisionZUID} != '' }}
+  {{each divisions as heroUnit WHERE z.zuid = '{$heroDivisionZUID}' LIMIT 1 }}
+    {{if {$heroTerritoryZUID} == '' }}{{$heroTerritoryZUID = {heroUnit.territory} }}{{/if}}
+    {{each {heroUnit.hero_sliders}.json() as heroSlide }}
+      {{$heroLevel = 2 }}
+      {{$heroImagePrefix = {heroSlide.image.substr(0,2)} }}
+      {{if {$heroImagePrefix} == '3-' }}{{each media.{heroSlide.image} as heroMedia }}"{{heroSlide.image}}": "{{heroMedia.image.getImage()}}",{{/each}}{{/if}}
+    {{/each}}
+  {{/each}}
+{{/if}}{{/if}}
+{{if {$heroLevel} == 0 }}{{if {$heroTerritoryZUID} != '' }}
+  {{each territories as heroUnit WHERE z.zuid = '{$heroTerritoryZUID}' LIMIT 1 }}
+    {{each {heroUnit.hero_sliders}.json() as heroSlide }}
+      {{$heroLevel = 3 }}
+      {{$heroImagePrefix = {heroSlide.image.substr(0,2)} }}
+      {{if {$heroImagePrefix} == '3-' }}{{each media.{heroSlide.image} as heroMedia }}"{{heroSlide.image}}": "{{heroMedia.image.getImage()}}",{{/each}}{{/if}}
+    {{/each}}
+  {{/each}}
+{{/if}}{{/if}}
+{{if {$heroLevel} == 0 }}
+  {{each homepage as heroUnit WHERE z.zuid = '7-dab495a2c1-13lthp' LIMIT 1 }}
+    {{each {heroUnit.hero_sliders}.json() as heroSlide }}
+      {{$heroLevel = 4 }}
+      {{$heroImagePrefix = {heroSlide.image.substr(0,2)} }}
+      {{if {$heroImagePrefix} == '3-' }}{{each media.{heroSlide.image} as heroMedia }}"{{heroSlide.image}}": "{{heroMedia.image.getImage()}}",{{/each}}{{/if}}
+    {{/each}}
+  {{/each}}
+{{/if}}
+"": ""}</script>
+<script type="application/json" id="hero-sliders-data">
+{{if {$heroLevel} == 1 }}
+  {{this.hero_sliders.htmlentities()}}
+{{else-if {$heroLevel} == 2 }}
+  {{each divisions as heroUnit WHERE z.zuid = '{$heroDivisionZUID}' LIMIT 1 }}{{heroUnit.hero_sliders.htmlentities()}}{{/each}}
+{{else-if {$heroLevel} == 3 }}
+  {{each territories as heroUnit WHERE z.zuid = '{$heroTerritoryZUID}' LIMIT 1 }}{{heroUnit.hero_sliders.htmlentities()}}{{/each}}
+{{else-if {$heroLevel} == 4 }}
+  {{each homepage as heroUnit WHERE z.zuid = '7-dab495a2c1-13lthp' LIMIT 1 }}{{heroUnit.hero_sliders.htmlentities()}}{{/each}}
+{{else}}
+  []
+{{/if}}
+</script>
 <script>
     async function fetchData(url) {
       try {
@@ -467,72 +527,35 @@
     };
     
 
-    const locationModelZUID = "6-b4c9aba69c-h2nqvm";
-    const divisionModelZUID = "6-acb19a94bd-4q8ftj";
-    const territoryModelZUID = "6-deab97cfd9-wb5km4";
-    const nationalModelZUID = "6-a0898ca2c1-krnm0f";
+      function getHeroSliders() {
+        const readJson = (id, decodeEntities = false) => {
+          let text = document.getElementById(id)?.textContent || '';
+          if (decodeEntities) {
+            // A textarea decodes entities without parsing markup or running scripts
+            const decoder = document.createElement('textarea');
+            decoder.innerHTML = text;
+            text = decoder.value;
+          }
+          text = text.trim();
+          if (!text) return null;
+          try {
+            return JSON.parse(text);
+          } catch (err) {
+            console.error(`Error reading #${id}:`, err);
+            return null;
+          }
+        };
+        const rows = readJson('hero-sliders-data', true);
+        const images = readJson('hero-slider-images') || {};
+        if (!Array.isArray(rows)) return [];
 
-      function addHeroSliders(heroSliders, level) {
-        const divisionZUID = cookieManager.get(cookieKeys.divisionZUID);
-        const territoryZUID = cookieManager.get(cookieKeys.territoryZUID);
-
-        const pageZUID = "{{this.zuid}}";
-
-        // Relation fields are comma-separated ZUID strings; match ZUIDs exactly
-        const toList = (v) => String(v || "").split(",").map((z) => z.trim()).filter(Boolean);
-        const has = (s, field, zuid) => !!zuid && toList(s?.[field]).includes(zuid);
-        const hasAny = (s, field) => toList(s?.[field]).length > 0;
-
-        const national = () => heroSliders.filter((s) => s.display_on_national === "1");
-
-        // Rule: an assigned unit's own page always matches directly. A higher-level
-        // assignment cascades down only when the item has NO assignments at any
-        // lower level (e.g. division + specific locations => only those locations).
-
-        // LOCATION: location -> division(cookie) -> territory(cookie) -> national
-        if (level === locationModelZUID) {
-          const loc = heroSliders.filter((s) => has(s, "display_on_locations", pageZUID));
-          if (loc.length) return loc;
-
-          // division cascades only if no locations were assigned
-          const div = heroSliders.filter((s) =>
-            has(s, "display_on_divisions", divisionZUID) &&
-            !hasAny(s, "display_on_locations"));
-          if (div.length) return div;
-
-          // territory cascades only if no divisions or locations were assigned
-          const terr = heroSliders.filter((s) =>
-            has(s, "display_on_territories", territoryZUID) &&
-            !hasAny(s, "display_on_locations") &&
-            !hasAny(s, "display_on_divisions"));
-          if (terr.length) return terr;
-
-          return national();
-        }
-
-        // DIVISION: division -> territory(cookie) -> national
-        if (level === divisionModelZUID) {
-          const div = heroSliders.filter((s) => has(s, "display_on_divisions", pageZUID));
-          if (div.length) return div;
-
-          // territory cascades only if no divisions or locations were assigned
-          const terr = heroSliders.filter((s) =>
-            has(s, "display_on_territories", territoryZUID) &&
-            !hasAny(s, "display_on_divisions") &&
-            !hasAny(s, "display_on_locations"));
-          if (terr.length) return terr;
-
-          return national();
-        }
-
-        // TERRITORY: territory (own page always matches) -> national
-        if (level === territoryModelZUID) {
-          const terr = heroSliders.filter((s) => has(s, "display_on_territories", pageZUID));
-          return terr.length ? terr : national();
-        }
-
-        // default: national
-        return national();
+        return rows.filter(Boolean).map((row) => {
+          const image = String(row.image || '').trim();
+          return {
+            ...row,
+            image: /^https?:\/\//i.test(image) ? image : images[image] || defaultHeroImage
+          };
+        });
       }
 
       function hideSlider(){
@@ -549,24 +572,7 @@
 
     async function generateBannerCarouselItems(params) {
       try {
-        const heroSliderGQL = `https://{{instance.domain}}/-/gql/matrix_hero_sliders.json`
-        const res = await fetch(heroSliderGQL)
-
-        const heroSliders = await res.json();
-                 
-        let foundSliders = addHeroSliders(heroSliders, cookieManager.get(cookieKeys.locationModel));
-
-        if (foundSliders.length <= 0) {
-          foundSliders = addHeroSliders(heroSliders, divisionModelZUID);
-        }
-
-        if (foundSliders.length <= 0) {
-          foundSliders = addHeroSliders(heroSliders, territoryModelZUID);
-        }
-
-        if (foundSliders.length <= 0) {
-          foundSliders = addHeroSliders(heroSliders, nationalModelZUID);
-        }
+        const foundSliders = getHeroSliders();
 
         const sortedBannerContents = foundSliders.sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
 
