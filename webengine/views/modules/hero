@@ -173,26 +173,38 @@
   </div>
 </div>
 (** Hero slides come from the first non-empty hero_sliders repeater: the page's own, then its division's, its territory's, then the homepage's. **)
+(** Division, territory and homepage pages are their own level below. Lookups skip empty repeaters: .json() on an empty value is a Parsley error. **)
 (** Image map: media ZUID to URL, looked up only for values starting 3-; rows holding a URL use it as is. **)
 (** Rows are printed with htmlentities() so a closing script tag in a row can't end the element; getHeroSliders() decodes them. **)
 {{$heroLevel = 0 }}
+{{$heroLocationZUID = }}
 {{$heroDivisionZUID = }}
 {{$heroTerritoryZUID = }}
 {{if {this.set_zuid} == '6-b4c9aba69c-h2nqvm' }}
+  {{$heroLocationZUID = {this.zuid} }}
   {{$heroDivisionZUID = {!this.division} }}
   {{$heroTerritoryZUID = {!this.territory} }}
 {{else-if {this.set_zuid} == '6-acb19a94bd-4q8ftj' }}
+  {{$heroDivisionZUID = {this.zuid} }}
   {{$heroTerritoryZUID = {!this.territory} }}
+{{else-if {this.set_zuid} == '6-deab97cfd9-wb5km4' }}
+  {{$heroTerritoryZUID = {this.zuid} }}
 {{/if}}
 <script type="application/json" id="hero-slider-images">{
-{{each {this.hero_sliders}.json() as heroSlide }}
-  {{$heroLevel = 1 }}
-  {{$heroImagePrefix = {heroSlide.image.substr(0,2)} }}
-  {{if {$heroImagePrefix} == '3-' }}{{each media.{heroSlide.image} as heroMedia }}"{{heroSlide.image}}": "{{heroMedia.image.getImage()}}",{{/each}}{{/if}}
-{{/each}}
+{{if {$heroLocationZUID} != '' }}
+  {{each locations as heroUnit WHERE z.zuid = '{$heroLocationZUID}' AND hero_sliders IS NOT NULL AND hero_sliders != '' LIMIT 1 }}
+    {{each {heroUnit.hero_sliders}.json() as heroSlide }}
+      {{$heroLevel = 1 }}
+      {{$heroImagePrefix = {heroSlide.image.substr(0,2)} }}
+      {{if {$heroImagePrefix} == '3-' }}{{each media.{heroSlide.image} as heroMedia }}"{{heroSlide.image}}": "{{heroMedia.image.getImage()}}",{{/each}}{{/if}}
+    {{/each}}
+  {{/each}}
+{{/if}}
 {{if {$heroLevel} == 0 }}{{if {$heroDivisionZUID} != '' }}
-  {{each divisions as heroUnit WHERE z.zuid = '{$heroDivisionZUID}' LIMIT 1 }}
-    {{if {$heroTerritoryZUID} == '' }}{{$heroTerritoryZUID = {heroUnit.territory} }}{{/if}}
+  {{if {$heroTerritoryZUID} == '' }}
+    {{each divisions as heroUnit WHERE z.zuid = '{$heroDivisionZUID}' LIMIT 1 }}{{$heroTerritoryZUID = {heroUnit.territory} }}{{/each}}
+  {{/if}}
+  {{each divisions as heroUnit WHERE z.zuid = '{$heroDivisionZUID}' AND hero_sliders IS NOT NULL AND hero_sliders != '' LIMIT 1 }}
     {{each {heroUnit.hero_sliders}.json() as heroSlide }}
       {{$heroLevel = 2 }}
       {{$heroImagePrefix = {heroSlide.image.substr(0,2)} }}
@@ -201,7 +213,7 @@
   {{/each}}
 {{/if}}{{/if}}
 {{if {$heroLevel} == 0 }}{{if {$heroTerritoryZUID} != '' }}
-  {{each territories as heroUnit WHERE z.zuid = '{$heroTerritoryZUID}' LIMIT 1 }}
+  {{each territories as heroUnit WHERE z.zuid = '{$heroTerritoryZUID}' AND hero_sliders IS NOT NULL AND hero_sliders != '' LIMIT 1 }}
     {{each {heroUnit.hero_sliders}.json() as heroSlide }}
       {{$heroLevel = 3 }}
       {{$heroImagePrefix = {heroSlide.image.substr(0,2)} }}
@@ -210,7 +222,7 @@
   {{/each}}
 {{/if}}{{/if}}
 {{if {$heroLevel} == 0 }}
-  {{each homepage as heroUnit WHERE z.zuid = '7-dab495a2c1-13lthp' LIMIT 1 }}
+  {{each homepage as heroUnit WHERE z.zuid = '7-dab495a2c1-13lthp' AND hero_sliders IS NOT NULL AND hero_sliders != '' LIMIT 1 }}
     {{each {heroUnit.hero_sliders}.json() as heroSlide }}
       {{$heroLevel = 4 }}
       {{$heroImagePrefix = {heroSlide.image.substr(0,2)} }}
@@ -221,13 +233,13 @@
 "": ""}</script>
 <script type="application/json" id="hero-sliders-data">
 {{if {$heroLevel} == 1 }}
-  {{this.hero_sliders.htmlentities()}}
+  {{each locations as heroUnit WHERE z.zuid = '{$heroLocationZUID}' AND hero_sliders IS NOT NULL AND hero_sliders != '' LIMIT 1 }}{{heroUnit.hero_sliders.htmlentities()}}{{/each}}
 {{else-if {$heroLevel} == 2 }}
-  {{each divisions as heroUnit WHERE z.zuid = '{$heroDivisionZUID}' LIMIT 1 }}{{heroUnit.hero_sliders.htmlentities()}}{{/each}}
+  {{each divisions as heroUnit WHERE z.zuid = '{$heroDivisionZUID}' AND hero_sliders IS NOT NULL AND hero_sliders != '' LIMIT 1 }}{{heroUnit.hero_sliders.htmlentities()}}{{/each}}
 {{else-if {$heroLevel} == 3 }}
-  {{each territories as heroUnit WHERE z.zuid = '{$heroTerritoryZUID}' LIMIT 1 }}{{heroUnit.hero_sliders.htmlentities()}}{{/each}}
+  {{each territories as heroUnit WHERE z.zuid = '{$heroTerritoryZUID}' AND hero_sliders IS NOT NULL AND hero_sliders != '' LIMIT 1 }}{{heroUnit.hero_sliders.htmlentities()}}{{/each}}
 {{else-if {$heroLevel} == 4 }}
-  {{each homepage as heroUnit WHERE z.zuid = '7-dab495a2c1-13lthp' LIMIT 1 }}{{heroUnit.hero_sliders.htmlentities()}}{{/each}}
+  {{each homepage as heroUnit WHERE z.zuid = '7-dab495a2c1-13lthp' AND hero_sliders IS NOT NULL AND hero_sliders != '' LIMIT 1 }}{{heroUnit.hero_sliders.htmlentities()}}{{/each}}
 {{else}}
   []
 {{/if}}
