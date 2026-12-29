@@ -565,6 +565,12 @@
           const image = String(row.image || '').trim();
           return {
             ...row,
+            title: row.title ?? '',
+            content: row.content ?? '',
+            primary_cta_name: row.primary_cta_name ?? '',
+            primary_cta_link: row.primary_cta_link ?? '',
+            secondary_cta_name: row.secondary_cta_name ?? '',
+            secondary_cta_link: row.secondary_cta_link ?? '',
             image: /^https?:\/\//i.test(image) ? image : images[image] || defaultHeroImage
           };
         });
