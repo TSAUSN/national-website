@@ -33,30 +33,38 @@ window.onGoogleMapsLoaded = function () {
     window.__globalLocationCardInit();
   }
 };
+// TODO! Update this to use settings
+const MAPS_KEY_ENDPOINT = 'https://tsa-maps-1071082329710.us-central1.run.app/';
+const MAPS_KEY_TERRITORIES = [
+  'easternterritory',
+  'centralterritory',
+  'westernterritory',
+  'southernterritory'
+];
 
 // Load Google Maps API
-function loadGoogleMapsAPI() {
-  const script = document.createElement('script');
-  let apiKey = '';
-  switch (cookieManager.get(cookieKeys.tealiumprofile)) {
-    case 'easternterritory':
-      apiKey = 'AIzaSyBbDPRYs_8-jC4yMXlFhHgzs-L8sKE1DQg';
-      break;
-    case 'centralterritory':
-      apiKey = 'AIzaSyB7OZh7TT1Tdw1QgEaeoAa21ygI7woeJ8Y';
-      break;
-    case 'westernterritory':
-      apiKey = 'AIzaSyD_rheB8XGZMGo6GQBjCGOjkUSIef4zo4g';
-      break;
-    case 'southernterritory':
-      apiKey = 'AIzaSyDoUdPepg4tD2w4dqr4akWNQhp-i9edQCc';
-      break;
+async function loadGoogleMapsAPI() {
+  const profile = cookieManager.get(cookieKeys.tealiumprofile);
+  const territory = MAPS_KEY_TERRITORIES.includes(profile) ? profile : 'default';
 
-    default:
-      apiKey = 'AIzaSyCDt9Xkd1uzYFlMuauhWdZW4XWCmYcA3mU';
-      break;
+  let apiKey = '';
+  try {
+    const response = await fetch(`${MAPS_KEY_ENDPOINT}?territory=${encodeURIComponent(territory)}`);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    apiKey = data && data.key;
+    if (!apiKey) {
+      throw new Error('Response has no key');
+    }
+  } catch (error) {
+    console.error('Error loading Google Maps API key:', error);
+    return;
   }
-  script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry,marker&callback=onGoogleMapsLoaded`;
+
+  const script = document.createElement('script');
+  script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places,geometry,marker&callback=onGoogleMapsLoaded`;
   script.async = true;
   script.defer = true;
   document.head.appendChild(script);
@@ -86,8 +94,12 @@ function dateFormatter(date) {
 }
 
 function addressBuilder(address = '', city = '', state = '', zipcode = '') {
-  const isValid = (item) => item !== null && item !== undefined && item.trim() !== '' && item.trim().toLowerCase() !== 'unspecified';
-  console.log("isValid:", isValid)
+  const isValid = (item) =>
+    item !== null &&
+    item !== undefined &&
+    item.trim() !== '' &&
+    item.trim().toLowerCase() !== 'unspecified';
+  console.log('isValid:', isValid);
   let filteredAddressInfo = [address, city, state, zipcode].filter(isValid);
   return filteredAddressInfo.join(', ');
 }
@@ -455,7 +467,8 @@ function initLocationCardInstances() {
     /\b(?!\b(?:a|an|the|and|but|or|nor|for|so|yet|as|at|by|in|of|off|on|per|to|up|from|into|onto|over|with)\b)([A-Za-z0-9\u00C0-\u017F]+(?:['-][A-Za-z0-9\u00C0-\u017F]+)*)\b/gi;
 
   function addressBuilder(address, city, state, zipcode) {
-    const isValid = (item) => item && item.trim() !== '' && item.trim().toLowerCase() !== 'unspecified';
+    const isValid = (item) =>
+      item && item.trim() !== '' && item.trim().toLowerCase() !== 'unspecified';
     return [address, city, state, zipcode].filter(isValid).join(', ');
   }
 
@@ -559,8 +572,10 @@ function initLocationCardInstances() {
     const searchLocation = window.currentSearchLocation;
     if (!searchLocation) return null;
 
-    const lat = typeof searchLocation.lat === 'function' ? searchLocation.lat() : searchLocation.lat;
-    const lng = typeof searchLocation.lng === 'function' ? searchLocation.lng() : searchLocation.lng;
+    const lat =
+      typeof searchLocation.lat === 'function' ? searchLocation.lat() : searchLocation.lat;
+    const lng =
+      typeof searchLocation.lng === 'function' ? searchLocation.lng() : searchLocation.lng;
     if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) return null;
 
     return { lat, lng };
@@ -596,11 +611,7 @@ function initLocationCardInstances() {
       }
 
       if (
-        !(
-          window.google &&
-          window.google.maps &&
-          typeof window.google.maps.Geocoder === 'function'
-        )
+        !(window.google && window.google.maps && typeof window.google.maps.Geocoder === 'function')
       ) {
         reject(new Error('Google geocoder unavailable.'));
         return;
@@ -897,7 +908,10 @@ function initLocationCardInstances() {
       for (let j = 0; j < mutation.addedNodes.length; j += 1) {
         const node = mutation.addedNodes[j];
         if (!node || node.nodeType !== 1) continue;
-        if (node.matches('.location-card-instance') || node.querySelector('.location-card-instance')) {
+        if (
+          node.matches('.location-card-instance') ||
+          node.querySelector('.location-card-instance')
+        ) {
           shouldInit = true;
           break;
         }
